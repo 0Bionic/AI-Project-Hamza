@@ -223,7 +223,7 @@ def texts(g):
         "Spectral on all datasets and DeepWalk on BlogCatalog and PPI are within noise of the paper.",
         "The qualitative claims about p and q: BlogCatalog prefers DFS-like walks (low q), PPI is insensitive and node2vec "
         "≈ DeepWalk there, node2vec ≥ DeepWalk in link prediction, Hadamard is the best operator, Average the worst.",
-        "Robustness and parameter trends (Figures 5a/5b) and linear scaling (Figure 6); see Sections 5.6–5.8.",
+        "Robustness and parameter trends (Figures 5a/5b) and close-to-linear scaling (Figure 6; slightly super-linear at 10<super>6</super> nodes); see Sections 5.6–5.8.",
     ]
     T["gaps"] = [
         f"<b>The size of the node2vec gain on BlogCatalog</b> ({gain('blogcatalog')} vs +22.3%; node2vec "
@@ -260,8 +260,8 @@ def texts(g):
     T["conclusion"] = [
         "We built a complete, tested node2vec pipeline from scratch and ran every experiment in the paper with the "
         "paper's parameters. The mechanism works as described: the biased walk is exact and cheap, BlogCatalog "
-        "benefits from DFS-like walks, PPI does not care, node2vec is at least as good as DeepWalk everywhere, and it "
-        "scales linearly. The baselines reproduce closely, which makes the remaining differences meaningful. The size of "
+        "benefits from DFS-like walks, PPI does not care, node2vec is at least as good as DeepWalk on the benchmarks, and it "
+        "scales almost linearly. The baselines reproduce closely, which makes the remaining differences meaningful. The size of "
         "node2vec's advantage on BlogCatalog and Wikipedia is smaller than reported, and no training procedure we tried "
         "(seven variants) closes the BlogCatalog gap.",
         "Our most practical finding is that a setting the paper never mentions, word2vec's sub-sampling of frequent "
@@ -297,10 +297,14 @@ def fill_late(g, T):
     mis_dw, noi_dw = e9["missing_DeepWalk"], e9["noisy_DeepWalk"]
     drops_m = [mis[i]["macro"] - mis[i + 1]["macro"] for i in range(len(mis) - 1)]
     drops_n = [noi[i]["macro"] - noi[i + 1]["macro"] for i in range(len(noi) - 1)]
+    knee = next((mis[i]["fraction"] for i, d in enumerate(drops_m) if d > 2 * max(np.median(drops_m), 1e-4)), None)
     out["exp9"] = [
         f"<b>Missing edges</b>: node2vec's Macro-F1 falls from {mis[0]['macro']:.4f} with the full graph to "
-        f"{mis[-1]['macro']:.4f} with {mis[-1]['fraction']:.0%} of the edges removed, a fairly steady decline "
-        f"(per 10% step: {min(drops_m):.4f}–{max(drops_m):.4f}), as the paper describes (\"roughly linear, small slope\").",
+        f"{mis[-1]['macro']:.4f} with {mis[-1]['fraction']:.0%} of the edges removed "
+        f"(per 10% step: {min(drops_m):+.4f} to {max(drops_m):.4f} lost). "
+        + (f"The decline is small up to {knee:.0%} missing and steeper beyond it, so it is less linear than in the "
+           "paper, but the total loss is similar." if knee is not None else
+           "The decline is fairly steady, as the paper describes (\"roughly linear, small slope\")."),
         f"<b>Noisy edges</b>: from {noi[0]['macro']:.4f} to {noi[-1]['macro']:.4f} with {noi[-1]['fraction']:.0%} random "
         f"edges added; the first 10% costs {drops_n[0]:.4f} and the last 10% {drops_n[-1]:.4f}, "
         + ("i.e. a faster initial decline that then slows, as in the paper." if drops_n[0] > drops_n[-1] else
@@ -316,9 +320,19 @@ def fill_late(g, T):
     slope = np.polyfit(np.log10(n[1:]), np.log10(total[1:]), 1)[0]
     bc = e6["datasets"]["BlogCatalog"]
     sgd = [(int(a), b) for a, b in zip(er["n"], er["train_sgd_s"]) if b is not None]
+    dec = np.diff(np.log10(total[1:])) / np.diff(np.log10(n[1:]))   # slope per decade, from 10^3 nodes
+    dec_txt = ", ".join(f"10<super>{int(np.log10(a))}</super>→10<super>{int(np.log10(b))}</super>: {s:.2f}"
+                        for a, b, s in zip(n[1:-1], n[2:], dec))
+    scaling = (f"<b>Linear scaling.</b> The total time (preprocessing + walks + optimisation) grows with slope {slope:.2f} "
+               f"on the log–log plot from 10<super>3</super> to 10<super>6</super> nodes (1.0 = linear). "
+               if slope < 1.1 else
+               f"<b>Close to, but not exactly, linear scaling.</b> The total time (preprocessing + walks + optimisation) "
+               f"grows with overall slope {slope:.2f} on the log–log plot from 10<super>3</super> to 10<super>6</super> "
+               f"nodes (1.0 = linear; per decade {dec_txt}). The extra cost appears once the walks, the two 128-d "
+               "embedding matrices and the alias tables no longer fit in the CPU cache, so each random memory access "
+               "gets slower; the number of operations itself is linear. ")
     out["exp6"] = [
-        f"<b>Linear scaling.</b> The total time (preprocessing + walks + optimisation) grows with slope {slope:.2f} on the "
-        f"log–log plot from 10<super>3</super> to 10<super>6</super> nodes (1.0 = linear). One million nodes take "
+        scaling + "One million nodes take "
         f"{total[-1] / 60:.1f} minutes in total on our 12-thread CPU ({er['train_word2vec_s'][-1] / 60:.1f} min of it "
         "optimisation); the paper reports \"less than four hours\".",
         f"<b>Optimisation dominates</b>: on 10<super>6</super> nodes preprocessing takes {er['preprocess_s'][-1]:.1f} s and "
@@ -344,7 +358,9 @@ def fill_late(g, T):
         "command line.",
         f"<b>Les Misérables</b>: communities stay separated across most of the grid (t-SNE silhouette "
         f"{min(tsne.values()):.2f}–{max(tsne.values()):.2f}); they are most compact at p, q = {best_l} and least at "
-        f"{worst_l}. PCA shows the same ordering less sharply ({min(les.values()):.2f}–{max(les.values()):.2f}).",
+        f"{worst_l}. In PCA the silhouette is {min(les.values()):.2f}–{max(les.values()):.2f}, best at "
+        f"{max(les, key=les.get)} and worst at {min(les, key=les.get)}: the ranking of the cells is not stable between "
+        "projections, so these pictures show that communities are kept, not which (p, q) is best.",
         f"<b>BlogCatalog</b>: label groups overlap heavily in 2-D for every setting (silhouette "
         f"{min(bcv.values()):.2f}–{max(bcv.values()):.2f}), best at p, q = {best_b} and worst at {worst_b}. "
         "Low-dimensional pictures cannot show the 39-label structure that the classifier uses in 128 dimensions.",

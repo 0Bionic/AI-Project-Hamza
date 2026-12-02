@@ -2,8 +2,8 @@
   "part_a": {
     "q=0.5": {
       "k": 6,
-      "modularity": 0.5558233616467233,
-      "degree_eta2": 0.24959465026024896,
+      "modularity": 0.5355958211916423,
+      "degree_eta2": 0.2761262383740783,
       "clusters": {
         "Napoleon": 3,
         "Myriel": 3,
@@ -15,53 +15,53 @@
         "Cravatte": 3,
         "Count": 3,
         "OldMan": 3,
-        "Valjean": 0,
-        "Labarre": 0,
-        "Marguerite": 0,
-        "MmeDeR": 0,
-        "Isabeau": 0,
-        "Gervais": 0,
-        "Listolier": 5,
-        "Tholomyes": 5,
-        "Fameuil": 5,
-        "Blacheville": 5,
-        "Favourite": 5,
-        "Dahlia": 5,
-        "Zephine": 5,
-        "Fantine": 5,
-        "MmeThenardier": 4,
-        "Thenardier": 4,
-        "Cosette": 2,
-        "Javert": 0,
-        "Fauchelevent": 0,
-        "Bamatabois": 0,
-        "Perpetue": 5,
-        "Simplice": 0,
-        "Scaufflaire": 0,
-        "Woman1": 0,
-        "Judge": 0,
-        "Champmathieu": 0,
-        "Brevet": 0,
-        "Chenildieu": 0,
-        "Cochepaille": 0,
-        "Pontmercy": 2,
-        "Boulatruelle": 4,
-        "Eponine": 4,
-        "Anzelma": 4,
-        "Woman2": 0,
-        "MotherInnocent": 0,
-        "Gribier": 0,
+        "Valjean": 2,
+        "Labarre": 2,
+        "Marguerite": 2,
+        "MmeDeR": 2,
+        "Isabeau": 2,
+        "Gervais": 2,
+        "Listolier": 4,
+        "Tholomyes": 4,
+        "Fameuil": 4,
+        "Blacheville": 4,
+        "Favourite": 4,
+        "Dahlia": 4,
+        "Zephine": 4,
+        "Fantine": 4,
+        "MmeThenardier": 0,
+        "Thenardier": 0,
+        "Cosette": 0,
+        "Javert": 2,
+        "Fauchelevent": 2,
+        "Bamatabois": 5,
+        "Perpetue": 4,
+        "Simplice": 2,
+        "Scaufflaire": 2,
+        "Woman1": 2,
+        "Judge": 5,
+        "Champmathieu": 5,
+        "Brevet": 5,
+        "Chenildieu": 5,
+        "Cochepaille": 5,
+        "Pontmercy": 0,
+        "Boulatruelle": 0,
+        "Eponine": 0,
+        "Anzelma": 0,
+        "Woman2": 2,
+        "MotherInnocent": 2,
+        "Gribier": 2,
         "MmeBurgon": 1,
         "Jondrette": 1,
         "Gavroche": 1,
-        "Gillenormand": 2,
-        "Magnon": 2,
-        "MlleGillenormand": 2,
-        "MmePontmercy": 2,
-        "MlleVaubois": 2,
-        "LtGillenormand": 2,
-        "Marius": 2,
-        "BaronessT": 2,
+        "Gillenormand": 0,
+        "Magnon": 0,
+        "MlleGillenormand": 0,
+        "MmePontmercy": 0,
+        "MlleVaubois": 0,
+        "LtGillenormand": 0,
+        "Marius": 0,
+        "BaronessT": 0,
         "Mabeuf": 1,
         "Enjolras": 1,
         "Combeferre": 1,
@@ -73,21 +73,21 @@
         "Joly": 1,
         "Grantaire": 1,
         "MotherPlutarch": 1,
-        "Gueulemer": 4,
-        "Babet": 4,
-        "Claquesous": 4,
-        "Montparnasse": 4,
-        "Toussaint": 0,
+        "Gueulemer": 0,
+        "Babet": 0,
+        "Claquesous": 0,
+        "Montparnasse": 0,
+        "Toussaint": 2,
         "Child1": 1,
         "Child2": 1,
-        "Brujon": 4,
+        "Brujon": 0,
         "MmeHucheloup": 1
       }
     },
     "q=2.0": {
       "k": 3,
-      "modularity": 0.4016290532581065,
-      "degree_eta2": 0.17489240843276846,
+      "modularity": 0.4036595573191146,
+      "degree_eta2": 0.16594322059582173,
       "clusters": {
         "Napoleon": 2,
         "Myriel": 2,
@@ -141,7 +141,7 @@
         "Gillenormand": 0,
         "Magnon": 0,
         "MlleGillenormand": 0,
-        "MmePontmercy": 0,
+        "MmePontmercy": 1,
         "MlleVaubois": 0,
         "LtGillenormand": 0,
         "Marius": 1,
@@ -179,68 +179,68 @@
     ],
     "modularity": [
       [
-        0.5162331824663648,
-        0.022078546668359775
+        0.5293880587761175,
+        0.00779788366659285
       ],
       [
-        0.5489025978051956,
-        0.0099137621506836
+        0.5466380432760864,
+        0.00930479964732399
       ],
       [
-        0.55251410502821,
-        0.008452543666358179
+        0.5550235600471201,
+        0.0022751933689246426
       ],
       [
-        0.5548096596193193,
-        0.001996163294586782
+        0.5548902597805195,
+        0.0023776390764049184
       ],
       [
-        0.552755905511811,
-        0.001422902845805729
+        0.5484732469464939,
+        0.0027987605555336885
       ]
     ],
     "degree_eta2": [
       [
-        0.3241345953089519,
-        0.0376178960744743
+        0.29164011065819906,
+        0.016101542315311038
       ],
       [
-        0.26777244331615174,
-        0.03518292671408653
+        0.24196668233951707,
+        0.027263774981556858
       ],
       [
-        0.2802288151954969,
-        0.03532535080352883
+        0.25393431114628534,
+        0.014954601180622397
       ],
       [
-        0.27334506667304936,
-        0.006734274714433016
+        0.2618668576806241,
+        0.013483136721202854
       ],
       [
-        0.2738706577587462,
-        0.009430389260972389
+        0.26752270653238275,
+        0.03075468575852026
       ]
     ],
     "betweenness_eta2": [
       [
-        0.017369243157769387,
-        0.0039018051471624822
+        0.02676978627836666,
+        0.006599462906315797
       ],
       [
-        0.013568894274300627,
-        0.006630623825810542
+        0.020330090108649213,
+        0.009132303233851582
       ],
       [
-        0.008077344102641522,
-        0.001156876773271219
+        0.009288330136427356,
+        0.0027752453465304185
       ],
       [
-        0.006605878066405428,
-        0.0011604053515859674
+        0.009717779083682605,
+        0.002397475875944642
       ],
       [
-        0.006718137759059916,
-        0.001839468857106889
+        0.008303311199665158,
+        0.002846471892510128
       ]
     ]
   },
@@ -250,7 +250,6 @@
     "walk_length": 80,
     "window": 10,
     "epochs": 20,
-    "walks_per_batch": 16,
     "verbose": false
   }
 }
