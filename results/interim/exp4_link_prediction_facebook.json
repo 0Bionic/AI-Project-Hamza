@@ -1,0 +1,109 @@
+{
+  "heuristics": {
+    "Common Neighbors": 0.9792203639387012,
+    "Jaccard's Coefficient": 0.9750627103310896,
+    "Adamic-Adar": 0.9807609617772397,
+    "Pref. Attachment": 0.8383485430000344
+  },
+  "Spectral": {
+    "Average": 0.7908217804802344,
+    "Hadamard": 0.9894092781881334,
+    "Weighted-L1": 0.9489164280942545,
+    "Weighted-L2": 0.8922389183353824
+  },
+  "DeepWalk": {
+    "Average": 0.8100974695367305,
+    "Hadamard": 0.9859878560293988,
+    "Weighted-L1": 0.9890771397306068,
+    "Weighted-L2": 0.9892089173453567
+  },
+  "node2vec": {
+    "Average": 0.7975746160880434,
+    "Hadamard": 0.9887940797125043,
+    "Weighted-L1": 0.9878866289338724,
+    "Weighted-L2": 0.9882837226421788
+  },
+  "node2vec_best_pq": "0.25,4",
+  "node2vec_grid": {
+    "0.25,0.25": {
+      "Average": 0.8123928742015183,
+      "Hadamard": 0.9866897972007669,
+      "Weighted-L1": 0.989612011136536,
+      "Weighted-L2": 0.9897564190180905
+    },
+    "0.25,1": {
+      "Average": 0.8018887699161187,
+      "Hadamard": 0.9863477131376156,
+      "Weighted-L1": 0.9894325094896315,
+      "Weighted-L2": 0.9897042081304968
+    },
+    "0.25,4": {
+      "Average": 0.7975746160880434,
+      "Hadamard": 0.9887940797125043,
+      "Weighted-L1": 0.9878866289338724,
+      "Weighted-L2": 0.9882837226421788
+    },
+    "1,0.25": {
+      "Average": 0.8097260424485458,
+      "Hadamard": 0.9855659081635784,
+      "Weighted-L1": 0.9895574312355171,
+      "Weighted-L2": 0.9895753806952902
+    },
+    "1,1": {
+      "Average": 0.8100974695367305,
+      "Hadamard": 0.9859878560293988,
+      "Weighted-L1": 0.9890771397306068,
+      "Weighted-L2": 0.9892089173453567
+    },
+    "1,4": {
+      "Average": 0.805907046049463,
+      "Hadamard": 0.9875068960820028,
+      "Weighted-L1": 0.9884072784056197,
+      "Weighted-L2": 0.9887609239784663
+    },
+    "4,0.25": {
+      "Average": 0.814440545841201,
+      "Hadamard": 0.9850178061662017,
+      "Weighted-L1": 0.9892470226020038,
+      "Weighted-L2": 0.9893391649207495
+    },
+    "4,1": {
+      "Average": 0.8097245608696237,
+      "Hadamard": 0.9862197751206363,
+      "Weighted-L1": 0.9893952162912429,
+      "Weighted-L2": 0.989389696108819
+    },
+    "4,4": {
+      "Average": 0.8069135667915676,
+      "Hadamard": 0.9861838140602337,
+      "Weighted-L1": 0.9884805999088137,
+      "Weighted-L2": 0.9886934748648958
+    }
+  },
+  "paper": {
+    "heuristics": {
+      "Common Neighbors": 0.81,
+      "Jaccard's Coefficient": 0.888,
+      "Adamic-Adar": 0.8289,
+      "Pref. Attachment": 0.7137
+    },
+    "Spectral": {
+      "Average": 0.596,
+      "Hadamard": 0.6192,
+      "Weighted-L1": 0.72,
+      "Weighted-L2": 0.7107
+    },
+    "DeepWalk": {
+      "Average": 0.7238,
+      "Hadamard": 0.968,
+      "Weighted-L1": 0.9574,
+      "Weighted-L2": 0.9584
+    },
+    "node2vec": {
+      "Average": 0.7266,
+      "Hadamard": 0.968,
+      "Weighted-L1": 0.9602,
+      "Weighted-L2": 0.9606
+    }
+  }
+}

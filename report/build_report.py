@@ -18,7 +18,7 @@ from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle, XPr
 from reportlab.platypus.tableofcontents import TableOfContents
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-RES = os.path.join(ROOT, "results")
+RES = os.path.join(ROOT, "results", "interim")   # snapshot of the results the interim notes were built from
 FIG = os.path.join(RES, "figures")
 OUT = os.path.join(ROOT, "report", "node2vec_interim_notes.pdf")
 

@@ -25,7 +25,7 @@ for q in [0.5, 2.0]:
         m, d = [], []
         for seed in range(5):
             emb, _, _ = node2vec_embeddings(graph, p=1, q=q, dim=16, num_walks=10, walk_length=80, window=k,
-                                            epochs=20, walks_per_batch=16, seed=seed, verbose=False)
+                                            epochs=20, seed=seed, verbose=False)
             labels = cluster(emb, 6, seed)
             m.append(modularity(labels))
             d.append(eta_squared(log_deg, labels))

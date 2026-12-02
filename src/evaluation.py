@@ -68,6 +68,35 @@ def evaluate_node_classification(embeddings, labels, train_ratios=(0.1, 0.2, 0.3
     return results
 
 
+def _fit_predict_f1(X_tr, Y_tr, X_te, Y_te):
+    clf = OneVsRestClassifier(LogisticRegression(solver="liblinear"), n_jobs=-1)
+    clf.fit(X_tr, Y_tr)
+    pred = predict_top_k(clf.predict_proba(X_te), Y_te.sum(axis=1))
+    return (f1_score(Y_te, pred, average="micro", zero_division=0),
+            f1_score(Y_te, pred, average="macro", zero_division=0))
+
+
+def labelled_subset(num_nodes, fraction=0.1, seed=0):
+    """The fixed random 10% of nodes whose labels may be used for model selection."""
+    return np.random.default_rng(seed).permutation(num_nodes)[: int(round(fraction * num_nodes))]
+
+
+def cross_validation_score(embeddings, labels, subset, folds=10, seed=0):
+    """Paper Section 4.2: "we learn the best in-out and return hyperparameters using 10-fold
+    cross-validation on 10% labeled data". Returns mean (Micro-F1, Macro-F1) over the folds,
+    computed ONLY on the nodes in `subset`, so selection never looks at the other 90%."""
+    perm = np.random.default_rng(seed).permutation(subset)
+    parts = np.array_split(perm, folds)
+    micro, macro = [], []
+    for f in range(folds):
+        te = parts[f]
+        tr = np.concatenate([parts[g] for g in range(folds) if g != f])
+        mi, ma = _fit_predict_f1(embeddings[tr], labels[tr], embeddings[te], labels[te])
+        micro.append(mi)
+        macro.append(ma)
+    return float(np.mean(micro)), float(np.mean(macro))
+
+
 # ===========================================================================
 # Link prediction
 # ===========================================================================
@@ -134,6 +163,28 @@ def link_prediction_auc(embeddings, pos_pairs, neg_pairs, seed=0, repeats=5):
             clf = LogisticRegression(max_iter=2000).fit(X[tr], y[tr])
             aucs.append(roc_auc_score(y[te], clf.predict_proba(X[te])[:, 1]))
         out[name] = float(np.mean(aucs))
+    return out
+
+
+def split_labelled_pairs(n_pairs, seed=0, train_fraction=0.5, val_fraction=0.25):
+    """Indices for the link-prediction classifier: (fit, val, train = fit + val, test).
+    The logistic regression is trained on `train` and the AUC reported on `test`.
+    Hyper-parameters (p, q) are chosen on `val` with a classifier fitted on `fit`,
+    so the test pairs are never used for model selection."""
+    perm = np.random.default_rng(seed).permutation(n_pairs)
+    n_train = int(train_fraction * n_pairs)
+    train, test = perm[:n_train], perm[n_train:]
+    n_val = int(val_fraction * n_train)
+    return train[n_val:], train[:n_val], train, test
+
+
+def link_auc_per_operator(embeddings, pairs, y, train_idx, eval_idx):
+    """{operator: AUC on eval_idx} for a logistic regression fitted on train_idx."""
+    out = {}
+    for name, op in EDGE_OPERATORS.items():
+        X = op(embeddings[pairs[:, 0]], embeddings[pairs[:, 1]])
+        clf = LogisticRegression(max_iter=2000).fit(X[train_idx], y[train_idx])
+        out[name] = float(roc_auc_score(y[eval_idx], clf.predict_proba(X[eval_idx])[:, 1]))
     return out
 
 

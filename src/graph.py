@@ -119,7 +119,23 @@ def load_les_miserables(weighted=True):
 
 
 DATA_FILES = {
+    # node classification (.mat with 'network' and 'group')
     "blogcatalog": "data/blogcatalog.mat",
     "ppi": "data/Homo_sapiens.mat",
+    "wikipedia": "data/POS.mat",
+    # link prediction (edge lists)
     "facebook": "data/facebook_combined.txt.gz",
+    "ppi_biogrid": "data/biogrid_human_3.4.136.txt.gz",
+    "arxiv": "data/ca-AstroPh.txt.gz",
 }
+CLASSIFICATION_DATASETS = ("blogcatalog", "ppi", "wikipedia")
+LINK_DATASETS = ("facebook", "ppi_biogrid", "arxiv")
+
+
+def load_dataset(name):
+    """Returns (Graph, labels or None) for any dataset name in DATA_FILES, or 'lesmis'."""
+    if name == "lesmis":
+        return load_les_miserables(weighted=False), None
+    if name in CLASSIFICATION_DATASETS:
+        return load_mat_dataset(DATA_FILES[name])
+    return load_edgelist(DATA_FILES[name]), None

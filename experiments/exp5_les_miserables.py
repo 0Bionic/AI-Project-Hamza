@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 from exp5_helpers import G, cluster, eta_squared, graph, log_deg, modularity, names
 from src.pipeline import node2vec_embeddings
 
-TRAIN = dict(dim=16, num_walks=10, walk_length=80, window=10, epochs=20, walks_per_batch=16, verbose=False)
+TRAIN = dict(dim=16, num_walks=10, walk_length=80, window=10, epochs=20, verbose=False)
 betweenness = nx.betweenness_centrality(G)
 print(graph)
 
