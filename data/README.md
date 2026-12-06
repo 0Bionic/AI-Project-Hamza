@@ -10,4 +10,4 @@
 | (built in) | Les Misérables co-appearance network | 77 | 254 | – | `networkx.les_miserables_graph()` |
 
 The `.mat` files contain two sparse matrices: `network` (adjacency) and `group` (node × label, 0/1).
-All graphs are treated as undirected; self-loops are removed (only PPI has them, 894).
+All graphs are treated as undirected; self-loops are removed (894 in PPI, 222 in Wikipedia).

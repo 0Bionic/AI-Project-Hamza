@@ -78,7 +78,8 @@ close_baselines = [d for d in ("blogcatalog", "ppi") if abs(m(d, "DeepWalk") - p
 er = exp6["erdos_renyi"]
 bc = exp6["datasets"]["BlogCatalog"]
 les = exp5["part_a"]
-sweep = exp5["sweep"]
+sweep = exp5["sweep"]          # 6 clusters
+sweep3 = exp5["sweep_k3"]      # 3 clusters
 
 # ================================================================ TITLE
 story.append(Spacer(1, 4.0 * cm))
@@ -117,7 +118,7 @@ para("Machine-learning models need a fixed-length feature vector for every examp
      "labels, so that standard classifiers can use nodes as inputs. It borrows word2vec’s Skip-gram from NLP: random "
      "walks turn the graph into “sentences”, and nodes that appear near each other in walks get similar vectors.")
 para("Its contribution over DeepWalk is the walk. A second-order biased walk with a return parameter p and an in-out "
-     "parameter q can stay local (BFS-like, which captures structural roles such as hubs) or move outward (DFS-like, "
+     "parameter q can stay local (BFS-like, which the paper links to structural roles such as hubs) or move outward (DFS-like, "
      "which captures communities). This report describes our implementation, the experiments of the paper we "
      "reproduced, and how our numbers compare with the published ones.")
 h2("1.1 What we proposed and what we delivered")
@@ -288,23 +289,30 @@ bullets([
     "The best operator for node2vec is " + ", ".join(f"{best_op[d]} on {NICE[d]}" for d in LNK) + ".",
     "In the paper Hadamard works best: Skip-gram trains f(u)·g(v) to be large for co-occurring nodes, and summing the "
     "Hadamard features gives a dot product. In our runs Hadamard, Weighted-L1 and Weighted-L2 are all well above "
-    "Average, and the differences between them are small.",
-    "Every number, including the training-free heuristics, is higher than in the paper (Common Neighbours: "
+    "Average, and Weighted-L2 is slightly ahead, so the paper’s preference for Hadamard does not reproduce.",
+    "Almost every number, including the training-free heuristics, is higher than in the paper (Common Neighbours: "
     + ", ".join(f"{cn[d]:.3f} vs {exp4[d]['paper']['heuristics']['Common Neighbors']:.3f} on {NICE[d]}" for d in LNK)
-    + "). A heuristic has no training, so the difference comes from the test itself: our negatives are uniformly random "
-      "non-edges, which are usually far apart in the graph and easy to reject.",
+    + f"). The exception is DeepWalk with Hadamard on arXiv ({exp4['arxiv']['DeepWalk']['Hadamard']:.3f} vs "
+      f"{exp4['arxiv']['paper']['DeepWalk']['Hadamard']:.3f}). A heuristic has no training, so its difference must come from "
+      "the test pairs or the data. Our negatives are uniformly random non-edges, which rarely share a neighbour and are easy "
+      "to reject; the paper also describes random non-edges, so we do not know what it did differently.",
 ])
 
 h2("5.5 Les Misérables case study (Exp. 5, paper Figure 3)")
 figure("exp5_lesmis_network.png", 16.5, "Les Misérables, d = 16, k-means clusters of the embeddings. Left: p = 1, "
-       "q = 0.5. Right: p = 1, q = 2.")
+       "q = 0.5. Right: p = 1, q = 2. Both use 6 clusters and one seed.")
 figure("exp5_lesmis_q_sweep.png", 15, "Modularity (how well clusters match communities) and degree η² (how well "
-       "clusters match node degree, a proxy for structural role) as q varies (p = 1).")
+       "clusters match node degree, a proxy for structural role) as q varies (p = 1), with 3 and with 6 clusters.")
 bullets([
-    f"With q = 0.5 the clusters follow communities (modularity {les['q=0.5']['modularity']:.2f}); with q = 2 modularity "
-    f"drops to {les['q=2.0']['modularity']:.2f}, i.e. the clusters stop following communities, as the paper describes.",
-    "This is the paper’s central idea in one picture: the same graph and the same algorithm give a homophily view or a "
-    "structural view depending only on q.",
+    f"The embeddings recover the communities of the novel: modularity is {sweep['modularity'][1][0]:.2f} at q = 0.5 "
+    "with 6 clusters (mean of 5 seeds).",
+    "The paper’s figure shows communities at q = 0.5 and structural roles at q = 2. <b>We could not reproduce this "
+    f"switch.</b> At q = 2 the clusters are still communities: modularity {sweep['modularity'][3][0]:.2f} and degree η² "
+    f"{sweep['degree_eta2'][3][0]:.2f}, against {sweep['modularity'][1][0]:.2f} and {sweep['degree_eta2'][1][0]:.2f} at "
+    "q = 0.5.",
+    "The paper uses 6 clusters for q = 0.5 and 3 for q = 2. The number of clusters changes modularity by itself "
+    f"(with 3 clusters it is {sweep3['modularity'][1][0]:.2f} at q = 0.5 and {sweep3['modularity'][3][0]:.2f} at q = 2), so "
+    "we compare settings only at the same number of clusters.",
 ])
 
 h2("5.6 Alias vs naive sampling, and scalability (Exp. 6, paper Figure 6)")
@@ -348,7 +356,7 @@ h2("6.1 What reproduces")
 bullets([
     f"The walk is exact (§5.1), and alias sampling makes it O(1) per step and {bc['alias_steps_per_s'] / bc['naive_steps_per_s']:.0f}× "
     "faster than naive sampling (§5.6).",
-    "Homophily vs structural equivalence: q decides which view the embedding takes (§5.5).",
+    "On BlogCatalog, outward walks (low q) work better than local ones, and the best grid cell is the paper’s (§5.3).",
     f"In link prediction node2vec is at least as good as DeepWalk in {n2v_ge_dw_links} of {len(cells)} cases (§5.4).",
 ] + ([f"Spectral and DeepWalk land close to the paper on {' and '.join(NICE[d] for d in close_baselines)} (§5.2)."]
      if close_baselines else []))
@@ -357,8 +365,9 @@ bullets([
     f"<b>The size of node2vec’s lead.</b> On BlogCatalog node2vec beats DeepWalk by {gain('blogcatalog'):+.1f}% "
     f"instead of the paper’s {paper_gain('blogcatalog'):+.1f}%. Possible reasons: our simpler trainer (Adam, no "
     "sub-sampling, fixed window) differs from word2vec’s, we average fewer seeds, and the paper reports no error bars.",
-    "<b>Link-prediction numbers are higher</b> for every method, including heuristics, because uniformly random "
-    "non-edges are easier negatives than whatever the paper used (§5.4).",
+    "<b>Link-prediction numbers are higher</b> in almost every cell, including the heuristics. Random non-edges make the "
+    "test easy, but we do not know what the paper did differently (§5.4). Our best operator is Weighted-L2, not Hadamard.",
+    "<b>Structural roles on Les Misérables.</b> With equal numbers of clusters, q makes almost no difference (§5.5).",
     "<b>p, q selection</b> by cross-validation on 10% of the labels is noisy: the 25 settings score within a narrow "
     "range, so our choice can differ from the paper’s (§5.3).",
 ])
@@ -379,8 +388,9 @@ bullets([
 
 h1("7. Conclusion")
 para("We built a complete node2vec pipeline from scratch and ran the paper’s main experiments with its parameters. "
-     "The mechanism works as described: the biased walk is exact and cheap with alias tables, q switches the "
-     "embedding between communities and structural roles, and node2vec matches or beats DeepWalk on most tasks. The "
+     "The walk works as described: it follows the exact probabilities and is cheap with alias tables, and node2vec "
+     "matches or beats DeepWalk on most tasks. We could not reproduce the switch from communities to structural roles "
+     "on Les Misérables. The "
      "size of node2vec’s advantage is smaller than the paper reports, which we attribute partly to our simpler "
      "training setup and partly to details the paper does not state.")
 

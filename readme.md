@@ -48,7 +48,7 @@ Paper settings everywhere: d = 128, r = 10, l = 80, k = 10, one epoch, 5 negativ
 | `exp3_pq_grid.py` | §4.2 | Macro/Micro-F1 heatmaps over the p–q grid + choosing p, q by 10-fold CV on 10% labels |
 | `exp2_classification.py` | Table 2, Fig. 4 | Spectral / DeepWalk / node2vec on BlogCatalog, PPI, Wikipedia, 10%–90% labelled, 5 seeds |
 | `exp4_link_prediction.py` | Table 4 | Facebook and arXiv: heuristics, Spectral, DeepWalk, node2vec, 4 edge operators |
-| `exp5_les_miserables.py` | Fig. 3 | Les Misérables case study: homophily (q < 1) vs structural equivalence (q > 1) |
+| `exp5_les_miserables.py` | Fig. 3 | Les Misérables case study: does q switch clusters from communities to roles? (not in our runs) |
 | `exp6_sampling_speed.py` | Fig. 6 | alias vs naive sampling; scalability on random graphs up to 10⁶ nodes |
 | `exp10_pq_visualization.py` | proposal | p–q visualisation tool: PCA / t-SNE of the embeddings across the p–q grid |
 
