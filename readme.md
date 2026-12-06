@@ -3,21 +3,27 @@
 Reimplementation of *node2vec: Scalable Feature Learning for Networks* (Grover & Leskovec, KDD 2016).
 Muhammad Hamza Bin Tariq (mb09640), Hassan Akhter (ha10609).
 
-Everything is implemented by us. No node2vec, word2vec/gensim, LINE or PyTorch-Geometric code is used:
+## How node2vec works, and where each step lives
 
-| Phase | File | What it does |
+```
+graph  ->  alias tables  ->  biased random walks  ->  Skip-gram  ->  one 128-number vector per node
+           (Phase 1)         (Phase 2)                 (Phase 3)      -> classifier / link predictor
+```
+
+| Step | File | What it does |
 |---|---|---|
-| graph storage | `src/graph.py` | CSR arrays + loaders for all 7 datasets |
-| alias method | `src/alias.py` | O(K) table build (Vose), O(1) sampling |
-| 1. preprocessing | `src/walker.py` | one alias table per **directed edge** for the 2nd-order rule α(t,x)·w(v,x) |
-| 2. walks | `src/walker.py` | r walks of length l per node, O(1) per step (+ naive versions for comparison) |
-| 3. Skip-gram | `src/skipgram.py` | negative-sampling loss in **PyTorch**; default optimiser = plain **SGD** with word2vec's recipe (lr 0.025 → 0.0001 linear decay, subsampling 1e-3, dynamic window), as in the paper; SparseAdam kept as the interim alternative |
-| 3. Skip-gram (check) | `src/word2vec.py` | the same objective trained one pair at a time like `word2vec.c` (Numba, Hogwild); used to cross-check the PyTorch trainer and for the 10⁶-node scalability run |
-| baseline | `src/spectral.py` | top-d eigenvectors of the normalized Laplacian |
-| baseline | `src/line.py` | LINE: 1st order (d/2) + 2nd order (d/2), edge sampling, as configured in the paper |
-| evaluation | `src/evaluation.py` | multi-label classification (Micro/Macro-F1), 10-fold CV selection of p, q on 10% labels, link prediction (AUC, 4 operators, 4 heuristics) |
+| graph storage | `src/graph.py` | loads the datasets; stores each node's neighbour list (CSR arrays) |
+| alias method | `src/alias.py` | a lookup table that samples from a fixed distribution in O(1) |
+| 1. preprocessing | `src/walker.py` | one alias table per **directed edge** t → v for the rule α(t,x)·w(v,x) (α = 1/p, 1 or 1/q) |
+| 2. walks | `src/walker.py` | r = 10 walks of length l = 80 from every node, O(1) per step (+ a naive walker for comparison) |
+| 3. Skip-gram | `src/skipgram.py` | PyTorch: (centre, context) pairs from a window of k = 10, negative-sampling loss, training loop |
+| all three | `src/pipeline.py` | `node2vec_embeddings(graph, p, q)` runs the whole algorithm |
+| baseline | `src/spectral.py` | spectral clustering: top-128 eigenvectors of the normalised Laplacian |
+| baseline | DeepWalk | the same pipeline with p = q = 1 |
+| evaluation | `src/evaluation.py` | node classification (Micro/Macro-F1), 10-fold CV choice of p, q, link prediction (AUC) |
 
-Hot loops use Numba (`@njit`): plain Python loops compiled to machine code.
+We wrote all of it ourselves; no node2vec, word2vec/gensim or graph-learning library is used.
+The walker loops use Numba (`@njit`), which compiles ordinary Python loops to machine code so they run ~100× faster.
 
 ## Setup
 ```
@@ -28,9 +34,9 @@ python -m pytest tests -q
 
 ## Run
 ```
-python main.py --dataset blogcatalog --p 0.25 --q 0.25 --evaluate
+python main.py --dataset ppi --p 4 --q 1 --evaluate                      # node2vec, paper's p, q for PPI
 python main.py --dataset ppi --p 1 --q 1 --evaluate                      # DeepWalk
-python main.py --dataset wikipedia --p 4 --q 0.5 --trainer word2vec --evaluate
+python main.py --dataset blogcatalog --p 0.25 --q 0.25 --evaluate
 ```
 
 ## Experiments (each writes `results/*.json` and `results/figures/*.png`)
@@ -38,19 +44,16 @@ Paper settings everywhere: d = 128, r = 10, l = 80, k = 10, one epoch, 5 negativ
 
 | Script | Paper | What |
 |---|---|---|
-| `exp1_walk_sanity.py` | Fig. 2 | sampled vs exact transition probabilities |
-| `exp2_classification.py` | Table 2, Fig. 4 | Spectral / DeepWalk / LINE / node2vec on BlogCatalog, PPI, Wikipedia, 10%–90% labelled, 10 seeds |
-| `exp3_pq_grid.py` | §4.2 | Macro/Micro-F1 heatmaps over the p–q grid + the paper's selection (10-fold CV on 10% labels) |
-| `exp4_link_prediction.py` | Table 4 | Facebook, PPI (BioGRID), arXiv ASTRO-PH; heuristics, Spectral, DeepWalk, LINE, node2vec |
-| `exp5_les_miserables.py`, `exp5b_lesmis_window.py` | Fig. 3 | Les Misérables case study + q / window sweeps |
-| `exp6_sampling_speed.py` | Fig. 6 | alias vs naive sampling; Erdős–Rényi scalability 10² … 10⁶ nodes (sampling + optimisation) |
-| `exp7_trainer_ablation.py` | – | which word2vec ingredient matters for the node2vec gain on BlogCatalog |
-| `exp8_sensitivity.py` | Fig. 5a | sensitivity to p, q, d, r, l, k on BlogCatalog |
-| `exp9_perturbation.py` | Fig. 5b | missing and noisy edges on BlogCatalog |
+| `exp1_walk_sanity.py` | Fig. 2 | sampled vs exact transition probabilities (is the walk correct?) |
+| `exp3_pq_grid.py` | §4.2 | Macro/Micro-F1 heatmaps over the p–q grid + choosing p, q by 10-fold CV on 10% labels |
+| `exp2_classification.py` | Table 2, Fig. 4 | Spectral / DeepWalk / node2vec on BlogCatalog, PPI, Wikipedia, 10%–90% labelled, 5 seeds |
+| `exp4_link_prediction.py` | Table 4 | Facebook and arXiv: heuristics, Spectral, DeepWalk, node2vec, 4 edge operators |
+| `exp5_les_miserables.py` | Fig. 3 | Les Misérables case study: homophily (q < 1) vs structural equivalence (q > 1) |
+| `exp6_sampling_speed.py` | Fig. 6 | alias vs naive sampling; scalability on random graphs up to 10⁶ nodes |
 | `exp10_pq_visualization.py` | proposal | p–q visualisation tool: PCA / t-SNE of the embeddings across the p–q grid |
 
-`run_all.ps1` runs everything in the right order (Exp. 3 before Exp. 2/9, because they use its selected p, q).
+`run_all.ps1` runs everything in order (Exp. 3 before Exp. 2, because Exp. 2 uses the p, q that Exp. 3 selects).
 
 ## Reports
 * `python report/build_final_report.py` → `report/node2vec_final_report.pdf` (from `results/`).
-* `python report/build_report.py` → `report/node2vec_interim_notes.pdf` (from the snapshot in `results/interim/`).
+* `python report/build_report.py` → `report/node2vec_interim_notes.pdf` (the interim snapshot in `results/interim/`).

@@ -46,24 +46,23 @@ from .alias import alias_draw, build_alias_table
 def unnormalized_weights(indptr, indices, weights, t, v, p, q, out):
     """Fast version of Node2VecWalker.get_unnormalized_weights (writes into `out`).
 
-    "Is x a neighbour of t?" is answered by walking two pointers through the
-    two SORTED neighbour lists of v and t at the same time (like the merge
-    step of merge sort), so the whole function is O(deg(v) + deg(t)).
+    t = previous node, v = current node. For every neighbour x of v we need to know
+    "is x also a neighbour of t?". Neighbour lists are stored sorted, so we look x up
+    in t's list with a binary search (np.searchsorted).
     """
-    j = indptr[t]                     # pointer into t's neighbour list
-    j_end = indptr[t + 1]
+    t_neighbors = indices[indptr[t]:indptr[t + 1]]       # sorted neighbour list of t
     k = 0
-    for pos in range(indptr[v], indptr[v + 1]):
+    for pos in range(indptr[v], indptr[v + 1]):          # every neighbour x of v
         x = indices[pos]
         w = weights[pos]
-        while j < j_end and indices[j] < x:      # advance t's pointer up to x
-            j += 1
+        i = np.searchsorted(t_neighbors, x)              # where x would sit in t's list
+        x_is_neighbor_of_t = i < len(t_neighbors) and t_neighbors[i] == x
         if x == t:
-            out[k] = w / p                       # d(t,x) = 0  : return
-        elif j < j_end and indices[j] == x:
-            out[k] = w                           # d(t,x) = 1  : common neighbour
+            out[k] = w / p                               # d(t, x) = 0: go back
+        elif x_is_neighbor_of_t:
+            out[k] = w                                   # d(t, x) = 1: stay close to t
         else:
-            out[k] = w / q                       # d(t,x) = 2  : move outward
+            out[k] = w / q                               # d(t, x) = 2: move away from t
         k += 1
 
 

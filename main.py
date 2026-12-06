@@ -6,7 +6,6 @@ Examples
   python main.py --dataset blogcatalog --p 0.25 --q 0.25 --evaluate
   python main.py --dataset lesmis --p 1 --q 0.5 --dim 16 --epochs 20
   python main.py --dataset ppi --p 1 --q 1 --save results/ppi_deepwalk.npy   (DeepWalk)
-  python main.py --dataset wikipedia --p 4 --q 0.5 --trainer word2vec --evaluate
 """
 import argparse
 import warnings
@@ -15,7 +14,7 @@ import numpy as np
 
 from src.evaluation import evaluate_node_classification
 from src.graph import DATA_FILES, load_dataset
-from src.pipeline import TRAINERS, node2vec_embeddings
+from src.pipeline import node2vec_embeddings
 
 warnings.filterwarnings("ignore")
 
@@ -31,9 +30,6 @@ def main():
     ap.add_argument("--window", type=int, default=10, help="context size k")
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--trainer", default="sgd", choices=TRAINERS,
-                    help="sgd: PyTorch SGD with word2vec's recipe (default); adam: PyTorch SparseAdam; "
-                         "word2vec: Numba one-pair-at-a-time SGD (CPU)")
     ap.add_argument("--evaluate", action="store_true", help="node classification at 10%%..90%% labelled")
     ap.add_argument("--save", default=None, help="path to save the embeddings (.npy)")
     args = ap.parse_args()
@@ -43,7 +39,7 @@ def main():
 
     emb, timings, _ = node2vec_embeddings(graph, p=args.p, q=args.q, dim=args.dim, num_walks=args.num_walks,
                                           walk_length=args.walk_length, window=args.window,
-                                          epochs=args.epochs, seed=args.seed, trainer=args.trainer)
+                                          epochs=args.epochs, seed=args.seed)
     if args.save:
         np.save(args.save, emb)
         print("saved embeddings to", args.save)

@@ -125,11 +125,10 @@ DATA_FILES = {
     "wikipedia": "data/POS.mat",
     # link prediction (edge lists)
     "facebook": "data/facebook_combined.txt.gz",
-    "ppi_biogrid": "data/biogrid_human_3.4.136.txt.gz",
     "arxiv": "data/ca-AstroPh.txt.gz",
 }
 CLASSIFICATION_DATASETS = ("blogcatalog", "ppi", "wikipedia")
-LINK_DATASETS = ("facebook", "ppi_biogrid", "arxiv")
+LINK_DATASETS = ("facebook", "arxiv")
 
 
 def load_dataset(name):

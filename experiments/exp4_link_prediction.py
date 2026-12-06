@@ -1,33 +1,32 @@
 """
-Experiment 4 - Link prediction on Facebook, PPI and arXiv ASTRO-PH (Table 4 of the paper).
+Experiment 4 - Link prediction on Facebook and arXiv ASTRO-PH (Table 4 of the paper).
 
   1. Remove 50% of the edges (edges of a random spanning tree are protected, so the
      residual graph keeps its connected components).
   2. Positives = removed edges, negatives = the same number of random non-edges.
   3. Heuristic scores (Common Neighbours, Jaccard, Adamic-Adar, Pref. Attachment)
      are computed on the residual graph.
-  4. Spectral / DeepWalk / LINE / node2vec embeddings are learned on the residual graph,
+  4. Spectral / DeepWalk / node2vec embeddings are learned on the residual graph,
      turned into edge features with the 4 operators (Table 1), and fed to logistic regression.
   5. Labelled pairs: 50% train the classifier, 50% are the test set (AUC reported).
      node2vec's (p, q) is chosen PER OPERATOR from the grid {0.25, 0.5, 1, 2, 4}^2 on a
      validation part of the TRAINING pairs (the paper omits the best p, q "for each entry"),
      so test pairs are never used for model selection.
 
-Datasets: facebook (SNAP ego-Facebook), ppi_biogrid (BioGRID 3.4.136, human), arxiv (SNAP CA-AstroPh).
+Datasets: facebook (SNAP ego-Facebook), arxiv (SNAP CA-AstroPh).
 
-Usage:  python experiments/exp4_link_prediction.py [facebook|ppi_biogrid|arxiv ...] [--plot-only]
+Usage:  python experiments/exp4_link_prediction.py [facebook|arxiv ...] [--plot-only]
 """
 import sys
 
 import common  # noqa: F401
 import numpy as np
-from common import AQUA, BLUE, INK2, ORANGE, VIOLET, YELLOW, load_json, save_fig, save_json
+from common import AQUA, BLUE, INK2, ORANGE, YELLOW, load_json, save_fig, save_json
 
 import matplotlib.pyplot as plt
 from src.evaluation import (EDGE_OPERATORS, heuristic_auc, link_auc_per_operator, split_edges,
                             split_labelled_pairs)
 from src.graph import LINK_DATASETS, load_dataset
-from src.line import line_embeddings
 from src.pipeline import node2vec_embeddings
 from src.spectral import spectral_embedding
 
@@ -41,14 +40,6 @@ PAPER = {  # Table 4 of the paper (AUC)
         "DeepWalk": {"Average": 0.7238, "Hadamard": 0.9680, "Weighted-L1": 0.9574, "Weighted-L2": 0.9584},
         "LINE": {"Average": 0.7029, "Hadamard": 0.9490, "Weighted-L1": 0.9483, "Weighted-L2": 0.9460},
         "node2vec": {"Average": 0.7266, "Hadamard": 0.9680, "Weighted-L1": 0.9602, "Weighted-L2": 0.9606},
-    },
-    "ppi_biogrid": {
-        "heuristics": {"Common Neighbors": 0.7142, "Jaccard's Coefficient": 0.7018, "Adamic-Adar": 0.7126,
-                       "Pref. Attachment": 0.6670},
-        "Spectral": {"Average": 0.6588, "Hadamard": 0.4920, "Weighted-L1": 0.6356, "Weighted-L2": 0.6026},
-        "DeepWalk": {"Average": 0.6923, "Hadamard": 0.7441, "Weighted-L1": 0.6026, "Weighted-L2": 0.6118},
-        "LINE": {"Average": 0.6330, "Hadamard": 0.7249, "Weighted-L1": 0.7024, "Weighted-L2": 0.7106},
-        "node2vec": {"Average": 0.7543, "Hadamard": 0.7719, "Weighted-L1": 0.6292, "Weighted-L2": 0.6236},
     },
     "arxiv": {
         "heuristics": {"Common Neighbors": 0.8153, "Jaccard's Coefficient": 0.8067, "Adamic-Adar": 0.8315,
@@ -83,9 +74,6 @@ def run(name):
 
     results["Spectral"] = link_auc_per_operator(spectral_embedding(residual, dim=128), pairs, y, train, test)
     print("Spectral:  ", fmt(results["Spectral"]))
-    line, _ = line_embeddings(residual, dim=128, seed=0, verbose=False)
-    results["LINE"] = link_auc_per_operator(line, pairs, y, train, test)
-    print("LINE:      ", fmt(results["LINE"]))
 
     grid_val, grid_test = {}, {}
     for p in GRID:
@@ -112,14 +100,14 @@ def plot(results):
     """AUC per operator, ours vs paper."""
     name = results["dataset"]
     paper = PAPER[name]
-    methods = [("Spectral", AQUA), ("DeepWalk", BLUE), ("LINE", VIOLET), ("node2vec", ORANGE)]
+    methods = [("Spectral", AQUA), ("DeepWalk", BLUE), ("node2vec", ORANGE)]
     fig, axes = plt.subplots(1, 2, figsize=(12, 3.8), sharey=True)
     for ax, source, title in [(axes[0], results, "Our implementation"), (axes[1], paper, "Paper (Table 4)")]:
         x = np.arange(len(OPS))
         for k, (method, color) in enumerate(methods):
             if method not in source:
                 continue
-            ax.bar(x + (k - 1.5) * 0.2, [source[method][o] for o in OPS], width=0.19, color=color,
+            ax.bar(x + (k - 1) * 0.26, [source[method][o] for o in OPS], width=0.25, color=color,
                    label=method if ax is axes[0] else None)
         best_h = max(source["heuristics"].values())
         ax.axhline(best_h, color=YELLOW, linestyle="--", linewidth=1.5,

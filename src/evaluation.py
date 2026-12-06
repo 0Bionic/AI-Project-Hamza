@@ -148,24 +148,6 @@ EDGE_OPERATORS = {
 }
 
 
-def link_prediction_auc(embeddings, pos_pairs, neg_pairs, seed=0, repeats=5):
-    """AUC for every operator: logistic regression trained on 50% of the labelled
-    pairs, evaluated on the other 50%. Averaged over `repeats` random splits."""
-    pairs = np.concatenate([pos_pairs, neg_pairs])
-    y = np.concatenate([np.ones(len(pos_pairs)), np.zeros(len(neg_pairs))])
-    out = {}
-    for name, op in EDGE_OPERATORS.items():
-        X = op(embeddings[pairs[:, 0]], embeddings[pairs[:, 1]])
-        aucs = []
-        for r in range(repeats):
-            perm = np.random.default_rng(seed + r).permutation(len(y))
-            tr, te = perm[: len(y) // 2], perm[len(y) // 2:]
-            clf = LogisticRegression(max_iter=2000).fit(X[tr], y[tr])
-            aucs.append(roc_auc_score(y[te], clf.predict_proba(X[te])[:, 1]))
-        out[name] = float(np.mean(aucs))
-    return out
-
-
 def split_labelled_pairs(n_pairs, seed=0, train_fraction=0.5, val_fraction=0.25):
     """Indices for the link-prediction classifier: (fit, val, train = fit + val, test).
     The logistic regression is trained on `train` and the AUC reported on `test`.
@@ -189,7 +171,12 @@ def link_auc_per_operator(embeddings, pairs, y, train_idx, eval_idx):
 
 
 def heuristic_scores(residual, pairs):
-    """Table 3 heuristics, computed on the residual graph for each (u, v) pair."""
+    """Table 3 heuristics, computed on the residual graph for each (u, v) pair. No training needed.
+      Common Neighbours  |N(u) & N(v)|                 (how many friends they share)
+      Jaccard            |N(u) & N(v)| / |N(u) | N(v)| (shared friends, relative to all friends)
+      Adamic-Adar        sum over shared friends w of 1 / log deg(w)   (rare shared friends count more)
+      Pref. Attachment   deg(u) * deg(v)               (popular nodes link to popular nodes)
+    """
     A = residual.adj.copy()
     A.data[:] = 1.0
     deg = np.asarray(A.sum(axis=1)).ravel()

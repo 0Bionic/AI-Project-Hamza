@@ -1,6 +1,6 @@
 # Runs every experiment in dependency order and rebuilds the final report.
-# Exp. 3 must run before Exp. 2 and Exp. 9: they use the (p, q) it selects by cross-validation.
-# Logs go to results/logs/. Total time on an i5 (12 threads) + RTX 3060: several hours.
+# Exp. 3 must run before Exp. 2: it uses the (p, q) that Exp. 3 selects by cross-validation.
+# Logs go to results/logs/. Total time on an i5 (12 threads) + RTX 3060: about 2-3 hours.
 $ErrorActionPreference = "Stop"
 $py = "py"
 $pyArgs = @("-3.10")
@@ -13,11 +13,7 @@ $steps = @(
     "experiments/exp2_classification.py",
     "experiments/exp4_link_prediction.py",
     "experiments/exp5_les_miserables.py",
-    "experiments/exp5b_lesmis_window.py",
     "experiments/exp6_sampling_speed.py",
-    "experiments/exp7_trainer_ablation.py",
-    "experiments/exp8_sensitivity.py",
-    "experiments/exp9_perturbation.py",
     "experiments/exp10_pq_visualization.py",
     "report/build_final_report.py"
 )

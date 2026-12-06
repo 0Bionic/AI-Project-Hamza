@@ -4,12 +4,11 @@ Experiment 2 - Multi-label node classification (Table 2 / Figure 4 of the paper)
 Datasets: BlogCatalog, PPI, Wikipedia.  Methods (all d = 128):
   * Spectral clustering   : top-128 eigenvectors of the normalized Laplacian
   * DeepWalk              : node2vec with p = q = 1 (uniform walks)
-  * LINE                  : 1st order (64 dims) + 2nd order (64 dims), same sample budget
   * node2vec              : (p, q) chosen by OUR 10-fold cross-validation on 10% labelled data
                             (Exp. 3), as in the paper
   * node2vec (paper p,q)  : the (p, q) printed in Table 2, for reference
 Walks: r = 10 per node, length l = 80, window k = 10, 5 negatives, 1 epoch.
-Protocol: 10 random seeds (paper: "10 random seed initializations"); for every seed a fresh
+Protocol: 5 random seeds (the paper uses 10; we use 5 to fit our compute budget); for every seed a fresh
 embedding and a fresh random train/test split at each labelled fraction 10%, 20%, ..., 90%.
 
 Usage:  python experiments/exp2_classification.py [blogcatalog|ppi|wikipedia ...] [--plot-only] [--seeds N]
@@ -20,12 +19,11 @@ import time
 
 import common  # noqa: F401
 import numpy as np
-from common import AQUA, BLUE, MAGENTA, ORANGE, RESULTS, VIOLET, load_json, save_fig, save_json
+from common import AQUA, BLUE, MAGENTA, ORANGE, RESULTS, load_json, save_fig, save_json
 
 import matplotlib.pyplot as plt
 from src.evaluation import evaluate_node_classification
 from src.graph import CLASSIFICATION_DATASETS, load_dataset
-from src.line import line_embeddings
 from src.pipeline import node2vec_embeddings
 from src.spectral import spectral_embedding
 
@@ -35,7 +33,7 @@ PAPER = {  # Table 2: Macro-F1 at 50% labelled, and the paper's chosen (p, q)
     "wikipedia": {"Spectral": 0.0395, "DeepWalk": 0.1274, "LINE": 0.1164, "node2vec": 0.1552, "pq": (4, 0.5)},
 }
 RATIOS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
-METHODS = ["Spectral", "DeepWalk", "LINE", "node2vec", "node2vec (paper p,q)"]
+METHODS = ["Spectral", "DeepWalk", "node2vec", "node2vec (paper p,q)"]
 
 
 def selected_pq(name):
@@ -46,7 +44,7 @@ def selected_pq(name):
     return PAPER[name]["pq"]
 
 
-def run(name, n_seeds=10):
+def run(name, n_seeds=5):
     graph, labels = load_dataset(name)
     print(f"\n=== {name}: {graph}, {labels.shape[1]} labels ===")
     p, q = selected_pq(name)
@@ -61,9 +59,6 @@ def run(name, n_seeds=10):
 
     for seed in range(n_seeds):
         runs["Spectral"].append(evaluate_node_classification(spec, labels, RATIOS, repeats=1, seed=1000 * seed))
-        emb, secs = line_embeddings(graph, dim=128, seed=seed, verbose=False)
-        timings.setdefault("LINE", []).append({"train_s": secs})
-        runs["LINE"].append(evaluate_node_classification(emb, labels, RATIOS, repeats=1, seed=1000 * seed))
         settings = [("DeepWalk", (1, 1)), ("node2vec", (p, q))]
         if (pp, pq_) != (p, q):
             settings.append(("node2vec (paper p,q)", (pp, pq_)))
@@ -101,7 +96,7 @@ def plot(result):
     name, summary, (p, q) = result["dataset"], result["summary"], result["pq"]
     ratios = [float(r) for r in summary["DeepWalk"]]
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
-    styles = [("Spectral", AQUA, "s"), ("DeepWalk", BLUE, "o"), ("LINE", VIOLET, "D"),
+    styles = [("Spectral", AQUA, "s"), ("DeepWalk", BLUE, "o"),
               ("node2vec", ORANGE, "^"), ("node2vec (paper p,q)", MAGENTA, "v")]
     for method, color, marker in styles:
         if method not in summary or (method == "node2vec (paper p,q)" and list(result.get("paper_pq", [])) == [p, q]):
@@ -124,7 +119,7 @@ def plot(result):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--") and not a.isdigit()]
-    n_seeds = int(sys.argv[sys.argv.index("--seeds") + 1]) if "--seeds" in sys.argv else 10
+    n_seeds = int(sys.argv[sys.argv.index("--seeds") + 1]) if "--seeds" in sys.argv else 5
     for name in args or list(CLASSIFICATION_DATASETS):
         result = load_json(f"exp2_classification_{name}.json") if "--plot-only" in sys.argv else run(name, n_seeds)
         plot(result)
