@@ -1,0 +1,10 @@
+<section id="takeaways">
+<div class="title"><h2>Conclusion</h2></div>
+<ol class="pts" style="margin-top:12px;">
+<li><b>The main result holds:</b> the biased walk is exact, node2vec beats DeepWalk on BlogCatalog, and it is at least as good in 8 of 8 link-prediction cases</li>
+<li><b>Not everything reproduces:</b> the BlogCatalog gain is +9% instead of +22%, and q did not switch Les Misérables from communities to roles</li>
+<li><b>Alias sampling is what makes it practical:</b> 21× faster walks than naive sampling; training is the slowest part</li>
+</ol>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~25 s. Three sentences to leave the audience with. One: the walk is correct and node2vec is at least as good as DeepWalk on most tasks. Two: the advantage is smaller than published, possibly because our trainer is simpler than word2vec’s, and we could not reproduce the structural-roles picture. Three: the alias-table trick is what makes the second-order walk fast. Then hand over to the demo.</aside>
+</section>

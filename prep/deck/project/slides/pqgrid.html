@@ -1,0 +1,17 @@
+<section id="pqgrid">
+<div class="title"><h2>Results: Choosing p and q</h2></div>
+<div class="row">
+<div style="flex:1; display:flex; flex-direction:column; gap:12px;">
+<img src="/_blob/c6bd06d5c16e3def33cf40cb9a794f1e" alt="BlogCatalog Micro- and Macro-F1 heatmaps over the 5 by 5 grid of p and q" style="width:1088px; height:494px; object-fit:contain;">
+<p class="cap">BlogCatalog, 50% labelled. Each cell is one (p, q). Dashed: DeepWalk (p = q = 1). Orange: the cell chosen by cross-validation.</p>
+</div>
+<ul class="pts sm side">
+<li><b>Low q (DFS-like) helps on BlogCatalog:</b> mean Macro-F1 0.209 for q &lt; 1 vs 0.190 for q &gt; 1</li>
+<li><b>Best cell</b> p = 0.25, q = 0.25: 0.218, vs DeepWalk’s 0.201</li>
+<li><b>Cross-validation chose</b> (0.25, 0.5) (paper (0.25, 0.25)); with only 10% of labels all 25 cells score 0.11–0.14, so the choice is fragile</li>
+</ul>
+</div>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. This is the Macro-F1 heatmap from our proposal: we train a separate embedding for each of the 25 (p, q) settings and evaluate it. Low q means DFS-like walks that explore outward and capture communities; on BlogCatalog that helps, which matches the paper: bloggers with the same interests sit in the same communities.
+The paper chooses p and q by 10-fold cross-validation on 10% of the labels, and so do we. The cross-validation scores of the 25 cells are very close, so small noise decides the winner. The other two datasets’ heatmaps are in the report.</aside>
+</section>

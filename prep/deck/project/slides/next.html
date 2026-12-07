@@ -1,0 +1,28 @@
+<section id="next">
+<div class="title"><h2>Limitations &amp; Next Steps</h2></div>
+<div style="display:flex; gap:64px;">
+<div style="flex:1; display:flex; flex-direction:column; gap:16px;">
+<h3>Limitations of our results</h3>
+<ul class="pts">
+<li>5 seeds per method; the p, q grid uses 1 seed per cell</li>
+<li>Our trainer is simpler than word2vec’s (Adam, no sub-sampling)</li>
+<li>Uniformly random non-edges make link prediction easy for every method</li>
+<li>node2vec’s gain on BlogCatalog is smaller than the paper’s, and we cannot fully explain why</li>
+</ul>
+</div>
+<div style="flex:1; display:flex; flex-direction:column; gap:16px;">
+<h3>Next steps</h3>
+<ul class="pts">
+<li>Train with word2vec’s plain SGD and sub-sampling to measure the trainer’s effect</li>
+<li>Harder, degree-matched negatives for link prediction</li>
+<li>More seeds, with error bars</li>
+<li>Add LINE as a third baseline</li>
+<li>Les Misérables with other window sizes</li>
+</ul>
+</div>
+</div>
+<p class="small" style="margin-top:auto;">All required tasks from our proposal are complete; these are extensions.</p>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~25 s. Be upfront about the limits: fewer seeds than the paper, a simpler trainer, an easy link-prediction test, and a smaller node2vec gain on BlogCatalog than published.
+Next steps follow from those. The first one is the most useful: switching to word2vec’s exact training recipe would tell us how much of the gap comes from our trainer.</aside>
+</section>

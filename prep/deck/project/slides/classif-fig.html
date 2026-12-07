@@ -1,0 +1,16 @@
+<section id="classif-fig">
+<div class="title"><h2>Backup: Classification Curves (BlogCatalog)</h2></div>
+<div class="row">
+<div style="flex:1; display:flex; flex-direction:column; gap:12px;">
+<img src="/_blob/66545dc4063370f626afe9470fc0a4a0" alt="BlogCatalog Micro- and Macro-F1 versus fraction of labelled nodes for Spectral, DeepWalk and node2vec" style="width:1088px; height:511px; object-fit:contain;">
+<p class="cap">Mean ± std over 5 seeds. Dashed line: node2vec with the paper’s p, q.</p>
+</div>
+<ul class="pts sm side">
+<li><b>Same ordering at every fraction:</b> node2vec ≥ DeepWalk from 10% to 90% labelled</li>
+<li><b>Micro-F1 is higher than Macro-F1</b> because frequent labels dominate it; Macro-F1 averages over labels, so rare ones count equally</li>
+<li><b>More labelled data helps every method,</b> but the ranking stays the same</li>
+</ul>
+</div>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>Backup: show only if asked about the full curves or Micro vs Macro. The x-axis is how much of the data the classifier is trained on; the y-axis is F1 on the rest. Micro-F1 pools all decisions, so the common labels dominate; Macro-F1 averages the F1 of each label, so rare labels count as much as common ones, which is why it is lower.</aside>
+</section>

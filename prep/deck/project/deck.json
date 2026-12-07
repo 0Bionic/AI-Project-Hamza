@@ -1,0 +1,77 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-02T20:30:00Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "node2vec, rebuilt from scratch",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "problem",
+    "objectives",
+    "literature",
+    "walk",
+    "pipeline",
+    "setup",
+    "classif",
+    "links",
+    "pqgrid",
+    "scale",
+    "beyond",
+    "challenges",
+    "next",
+    "takeaways",
+    "demo",
+    "thanks",
+    "classif-fig"
+  ],
+  "sections": {
+    "intro": {
+      "description": "Problem, motivation and what we set out to do",
+      "start": "cover"
+    },
+    "lit": {
+      "description": "Earlier embedding methods and their limits",
+      "start": "literature"
+    },
+    "method": {
+      "description": "The biased walk, our implementation and the experimental setup",
+      "start": "walk"
+    },
+    "results": {
+      "description": "Reproduced results compared with the paper",
+      "start": "classif"
+    },
+    "beyond": {
+      "description": "Additions beyond the proposal",
+      "start": "beyond"
+    },
+    "close": {
+      "description": "Challenges, limitations, next steps and the live demo",
+      "start": "challenges"
+    },
+    "backup": {
+      "description": "Backup slides, shown only if asked",
+      "start": "classif-fig"
+    }
+  },
+  "faces": {
+    "lato": {
+      "family": "Lato",
+      "href": "https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&display=swap"
+    },
+    "roboto-mono": {
+      "family": "Roboto Mono",
+      "href": "https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500&display=swap"
+    }
+  },
+  "designSystems": []
+}

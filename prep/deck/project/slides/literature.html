@@ -1,0 +1,14 @@
+<section id="literature">
+<div class="title"><h2>Literature Review</h2></div>
+<table>
+<tr><th style="width:26%;">Method</th><th style="width:37%;">How it embeds nodes</th><th style="width:37%;">Limitation</th></tr>
+<tr><td>Spectral clustering<br>(Tang &amp; Liu, 2011)</td><td>Top-d eigenvectors of the normalised graph Laplacian</td><td>Linear; sees only cut structure; eigendecomposition scales poorly</td></tr>
+<tr><td>DeepWalk<br>(Perozzi et al., 2014)</td><td>Uniform random walks, then Skip-gram on the walks</td><td>One fixed sampling strategy (= node2vec with p = q = 1)</td></tr>
+<tr><td>LINE<br>(Tang et al., 2015)</td><td>First- and second-order proximity, learned separately</td><td>Only 1- and 2-hop neighbours, i.e. a strictly BFS-like view</td></tr>
+<tr><td>Skip-gram (SGNS)<br>(Mikolov et al., 2013)</td><td>Vectors from co-occurrence in a window, with negative sampling</td><td>The learner node2vec reuses, not a graph method</td></tr>
+<tr style="background:#EEF3F8;"><td>node2vec<br>(Grover &amp; Leskovec, 2016)</td><td>Biased 2nd-order walks (p, q), then Skip-gram</td><td>p and q must be tuned for each graph</td></tr>
+</table>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. Spectral clustering: a matrix-factorisation baseline; it is linear and expensive. DeepWalk introduced “random walks as sentences”, but its walks are uniform, so it has one fixed notion of neighbourhood. In fact it is exactly node2vec with p = q = 1, which is how we run it. LINE preserves first- and second-order proximity: only immediate and 2-hop neighbours. Skip-gram with negative sampling from word2vec is the learning step all of these walk methods share.
+node2vec’s contribution is the sampling strategy, not the learner. Its cost is that p and q are two more hyperparameters to tune per graph.</aside>
+</section>

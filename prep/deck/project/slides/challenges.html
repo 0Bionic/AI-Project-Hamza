@@ -1,0 +1,15 @@
+<section id="challenges">
+<div class="title"><h2>Challenges</h2></div>
+<table>
+<tr><th style="width:34%;">Challenge</th><th style="width:36%;">How we handled it</th><th style="width:30%;">Still open</th></tr>
+<tr><td>The next step depends on the previous node too (2nd order)</td><td>One alias table per directed edge t → v, so each step is O(1)</td><td>Memory grows with Σ deg² (3.0 GB on BlogCatalog)</td></tr>
+<tr><td>Walks in plain Python are very slow</td><td>Compiled the walk loops with Numba (~276× faster)</td><td>–</td></tr>
+<tr><td>Training on GPU batches: hub nodes repeat many times per batch</td><td>Mean loss and the Adam optimiser: stable without tuning</td><td>Differs from the paper’s plain SGD</td></tr>
+<tr><td>Details the paper leaves out (classifier, link negatives)</td><td>Followed the standard DeepWalk protocol and the authors’ code</td><td>Some gaps cannot be explained</td></tr>
+<tr><td>Compute time for 25-cell grids on 3 datasets</td><td>1 seed per grid cell, 5 seeds for the main table</td><td>Fewer repeats than the paper</td></tr>
+</table>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. The hardest design problem is the second-order walk: the probability of the next node depends on where we came from, so a normal per-node lookup table is not enough. We build one table per directed edge, which makes every step O(1) but costs memory.
+Training: a batch of thousands of pairs contains the same hub node many times. With plain SGD that can overshoot unless the learning rate is tuned carefully; with the mean loss and Adam it trains stably.
+The paper also leaves some details out, such as exactly how negatives for link prediction are chosen; we followed the standard protocol.</aside>
+</section>

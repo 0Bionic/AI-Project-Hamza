@@ -1,0 +1,49 @@
+<section id="walk">
+<div class="title"><h2>Methodology: The Biased Random Walk</h2></div>
+<div class="row">
+<div style="width:820px; display:flex; flex-direction:column; gap:12px;">
+<div style="position:relative; width:820px; height:520px; background:#EEF3F8;">
+<svg aria-label="Biased walk step: the walk moved from t to v; candidate next nodes are t with weight 1 over p, x1 (a neighbour of t) with weight 1, and x2, x3 (two hops from t) with weight 1 over q" width="820" height="520" viewBox="0 0 820 520" xmlns="http://www.w3.org/2000/svg">
+<line x1="150" y1="310" x2="320" y2="110" stroke="#A9B4C2" stroke-width="3"/>
+<line x1="430" y1="310" x2="320" y2="110" stroke="#D9772B" stroke-width="4" stroke-dasharray="12 9"/>
+<line x1="430" y1="310" x2="700" y2="150" stroke="#D9772B" stroke-width="4" stroke-dasharray="12 9"/>
+<line x1="430" y1="310" x2="700" y2="440" stroke="#D9772B" stroke-width="4" stroke-dasharray="12 9"/>
+<line x1="150" y1="310" x2="430" y2="310" stroke="#1F4E79" stroke-width="5"/>
+<polygon points="312,310 290,298 290,322" fill="#1F4E79"/>
+<circle cx="150" cy="310" r="40" fill="#FFFFFF" stroke="#1F4E79" stroke-width="3"/>
+<circle cx="430" cy="310" r="40" fill="#1F4E79" stroke="#1F4E79" stroke-width="3"/>
+<circle cx="320" cy="110" r="40" fill="#FFFFFF" stroke="#1F4E79" stroke-width="3"/>
+<circle cx="700" cy="150" r="40" fill="#FFFFFF" stroke="#1F4E79" stroke-width="3"/>
+<circle cx="700" cy="440" r="40" fill="#FFFFFF" stroke="#1F4E79" stroke-width="3"/>
+</svg>
+<p style="position:absolute; left:110px; top:288px; width:80px; text-align:center; font-size:32px; font-weight:700; line-height:1.2; color:#1F4E79;">t</p>
+<p style="position:absolute; left:390px; top:288px; width:80px; text-align:center; font-size:32px; font-weight:700; line-height:1.2; color:#FFFFFF;">v</p>
+<p style="position:absolute; left:280px; top:88px; width:80px; text-align:center; font-size:32px; font-weight:700; line-height:1.2; color:#1F4E79;">x1</p>
+<p style="position:absolute; left:660px; top:128px; width:80px; text-align:center; font-size:32px; font-weight:700; line-height:1.2; color:#1F4E79;">x2</p>
+<p style="position:absolute; left:660px; top:418px; width:80px; text-align:center; font-size:32px; font-weight:700; line-height:1.2; color:#1F4E79;">x3</p>
+<p style="position:absolute; left:250px; top:330px; width:80px; text-align:center; font-size:28px; font-weight:700; line-height:1.2; color:#B85C17;">1/p</p>
+<p style="position:absolute; left:384px; top:178px; width:40px; text-align:center; font-size:28px; font-weight:700; line-height:1.2; color:#B85C17;">1</p>
+<p style="position:absolute; left:540px; top:150px; width:80px; text-align:center; font-size:28px; font-weight:700; line-height:1.2; color:#B85C17;">1/q</p>
+<p style="position:absolute; left:556px; top:404px; width:80px; text-align:center; font-size:28px; font-weight:700; line-height:1.2; color:#B85C17;">1/q</p>
+</div>
+<p class="cap">Solid arrow: the step just taken (t → v). Dashed: possible next steps, labelled with their weight α.</p>
+</div>
+<div style="flex:1; display:flex; flex-direction:column; gap:24px;">
+<p>The walk just moved t → v. The next node x is picked with probability proportional to α · w(v, x):</p>
+<table class="t28">
+<tr><th style="width:26%;">d(t, x)</th><th style="width:20%;">α</th><th style="width:54%;">Effect</th></tr>
+<tr><td>0 (x = t)</td><td>1/p</td><td>Return to t</td></tr>
+<tr><td>1</td><td>1</td><td>Stay close (BFS-like)</td></tr>
+<tr><td>2</td><td>1/q</td><td>Move out (DFS-like)</td></tr>
+</table>
+<div class="box">
+<h3>Sanity check (Exp 1)</h3>
+<p class="small">200,000 sampled steps match the exact probabilities to within 0.0015, for all four (p, q) settings we tested.</p>
+</div>
+</div>
+</div>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~50 s. This is the whole idea of node2vec. The walk remembers one step back. Having moved t → v, it weights each neighbour x of v by α: 1/p to go straight back to t, 1 if x is also a neighbour of t, 1/q if x is two hops from t.
+Small q pushes the walk outward (DFS-like), so it sees communities: homophily. Large q keeps it near t (BFS-like), so it sees the local shape: structural roles. p = q = 1 gives DeepWalk’s uniform walk.
+To make each step O(1), we precompute an alias table for every directed edge (t, v). Because the walk is the core of the method, our first experiment checks it: 200k samples from the tables match the exact distribution to within 0.0015.</aside>
+</section>

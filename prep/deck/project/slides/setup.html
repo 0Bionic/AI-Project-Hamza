@@ -1,0 +1,26 @@
+<section id="setup">
+<div class="title"><h2>Experimental Setup</h2></div>
+<div class="row">
+<div style="width:760px; display:flex; flex-direction:column; gap:14px;">
+<table>
+<tr><th style="width:34%;">Dataset</th><th class="num" style="width:20%;">Nodes</th><th class="num" style="width:22%;">Edges</th><th style="width:24%; text-align:right;">Task</th></tr>
+<tr><td>BlogCatalog</td><td class="num">10,312</td><td class="num">333,983</td><td class="num">39 labels</td></tr>
+<tr><td>PPI</td><td class="num">3,890</td><td class="num">37,845</td><td class="num">50 labels</td></tr>
+<tr><td>Wikipedia</td><td class="num">4,777</td><td class="num">92,295</td><td class="num">40 labels</td></tr>
+<tr><td>Facebook</td><td class="num">4,039</td><td class="num">88,234</td><td class="num">links</td></tr>
+<tr><td>arXiv AstroPh</td><td class="num">18,772</td><td class="num">198,050</td><td class="num">links</td></tr>
+</table>
+<p class="cap">Undirected edge counts (the paper counts both directions for PPI and Wikipedia).</p>
+</div>
+<ul class="pts sm" style="flex:1;">
+<li><b>Node classification:</b> train on 10–90% labelled nodes, test on the rest; 5 seeds, each with a fresh embedding and split; Macro- and Micro-F1</li>
+<li><b>Choosing p and q:</b> grid {0.25, 0.5, 1, 2, 4}², picked by 10-fold CV on 10% labelled data like the paper (never on test labels)</li>
+<li><b>Link prediction:</b> hide 50% of edges (graph stays connected) plus as many non-edges; AUC with 4 edge operators</li>
+<li><b>Evaluation scope:</b> full test sets everywhere; 5 seeds instead of the paper’s 10, and 1 seed per grid cell, to fit our compute budget</li>
+</ul>
+</div>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~35 s. Five public graphs: three for multi-label classification, two for link prediction. Facebook was in our proposal; Wikipedia and arXiv are the extra datasets.
+Protocol: classification at every labelled fraction from 10% to 90%. Like the paper, we choose p and q by 10-fold cross-validation on 10% labelled data rather than copying the paper’s values. Link prediction hides half the edges and samples an equal number of non-edges.
+On evaluation scope (the brief asks): every number uses the full test split. We use 5 seeds instead of 10 because each seed needs fresh walks and training.</aside>
+</section>

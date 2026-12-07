@@ -1,0 +1,25 @@
+<section id="problem">
+<div class="title"><h2>Problem &amp; Motivation</h2></div>
+<div class="row">
+<div style="flex:1; display:flex; flex-direction:column; gap:16px;">
+<ul class="pts">
+<li>Most ML models need a fixed-length feature vector for every input</li>
+<li>Graphs don’t come with one, so we learn a <b>d = 128</b> vector per node from the graph structure alone</li>
+<li>But “similar nodes” can mean two different things:
+<ul>
+<li><b>Homophily:</b> same community; the paper uses outward (DFS-like) walks</li>
+<li><b>Structural equivalence:</b> same role (e.g. hubs); the paper uses local (BFS-like) walks</li>
+</ul>
+</li>
+</ul>
+</div>
+<div style="width:980px; display:flex; flex-direction:column; gap:12px;">
+<img src="/_blob/a8a6b82e2a2e32a1d1319829f596fcc3" alt="Les Misérables character network coloured by embedding clusters: the same communities appear at q = 0.5 and at q = 2" style="width:980px; height:494px; object-fit:contain;">
+<p class="cap">Our run on Les Misérables (Exp 5): colours are clusters of the learned vectors. They find the novel’s communities at both values of q.</p>
+</div>
+</div>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. The problem: networks (social graphs, protein interactions, word co-occurrence) have no feature vectors, and most ML needs one per node. node2vec learns a 128-d vector per node, unsupervised.
+The motivation is that “similar” is ambiguous: same community, or same role. Earlier methods fix one view; the idea of node2vec is to make it a dial, q.
+Point at the figure: the vectors were learned from the links alone, and their clusters match groups in the novel, e.g. the barricade students around Enjolras. The paper also reports that q = 2 groups characters by role. In our run it did not: with 6 clusters on both sides we get nearly the same communities. We come back to this later.</aside>
+</section>

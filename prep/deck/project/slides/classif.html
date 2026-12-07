@@ -1,0 +1,25 @@
+<section id="classif">
+<div class="title"><h2>Results: Node Classification</h2></div>
+<div style="display:flex; flex-direction:column; gap:12px;">
+<table class="t28">
+<tr><th style="width:31%;">Macro-F1 at 50% labelled</th><th class="num" style="width:23%;">BlogCatalog</th><th class="num" style="width:23%;">PPI</th><th class="num" style="width:23%;">Wikipedia</th></tr>
+<tr><td>Spectral</td><td class="num"><span style="color:#5F6772;">0.041 /</span> 0.040</td><td class="num"><span style="color:#5F6772;">0.068 /</span> 0.068</td><td class="num"><span style="color:#5F6772;">0.040 /</span> 0.035</td></tr>
+<tr><td>DeepWalk</td><td class="num"><span style="color:#5F6772;">0.211 /</span> 0.201</td><td class="num"><span style="color:#5F6772;">0.177 /</span> 0.185</td><td class="num"><span style="color:#5F6772;">0.127 /</span> 0.097</td></tr>
+<tr style="background:#EEF3F8;"><td>node2vec, paper’s p, q</td><td class="num"><span style="color:#5F6772;">0.258 /</span> 0.218</td><td class="num"><span style="color:#5F6772;">0.179 /</span> 0.185</td><td class="num"><span style="color:#5F6772;">0.155 /</span> 0.100</td></tr>
+<tr><td>node2vec, our CV p, q</td><td class="num">0.211</td><td class="num">0.185</td><td class="num">0.102</td></tr>
+<tr><td>Gain over DeepWalk</td><td class="num"><span style="color:#5F6772;">+22% /</span> +9%</td><td class="num"><span style="color:#5F6772;">+1% /</span> 0%</td><td class="num"><span style="color:#5F6772;">+22% /</span> +4%</td></tr>
+</table>
+<p class="cap">Mean over 5 seeds. Each cell is paper / ours; the gain row uses the paper’s p, q.</p>
+</div>
+<ul class="pts" style="margin-top:auto;">
+<li><b>Baselines close to the paper:</b> DeepWalk on BlogCatalog and PPI within 0.015</li>
+<li><b>node2vec beats DeepWalk on BlogCatalog by +9%</b> (paper +22%)</li>
+<li><b>PPI:</b> node2vec and DeepWalk are close (0%), as in the paper (+1%)</li>
+</ul>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~50 s. This is Table 2 of the paper next to ours: Macro-F1 at 50% labelled, 5 seeds. In each cell the grey number is the paper, the dark one is ours.
+Spectral is a weak baseline everywhere, as in the paper. DeepWalk is node2vec with p = q = 1.
+node2vec with the paper’s p, q: BlogCatalog 0.218 vs DeepWalk 0.201 (+9%; paper +22%). PPI 0.185 vs 0.185. Wikipedia 0.100 vs 0.097.
+The row “our CV p, q” uses the p, q our own cross-validation picked: BlogCatalog (0.25, 0.5), PPI (0.5, 0.5), Wikipedia (0.25, 0.5).
+If asked why our gain is smaller: our trainer is simpler than word2vec’s (Adam, no sub-sampling), we use 5 seeds, and the paper gives no error bars. Backup slide 18 has the full curves.</aside>
+</section>

@@ -1,0 +1,17 @@
+<section id="scale">
+<div class="title"><h2>Results: Alias Sampling &amp; Scalability</h2></div>
+<div class="row">
+<div style="width:860px; display:flex; flex-direction:column; gap:12px;">
+<img src="/_blob/840aa4d2ef8662ecbaa068430a17a0d8" alt="Log-log plot of time against number of nodes for preprocessing, alias and naive walks, Skip-gram training and total" style="width:860px; height:584px; object-fit:contain;">
+<p class="cap">Erdős–Rényi graphs, average degree 10, 10² to 10⁶ nodes.</p>
+</div>
+<ul class="pts" style="flex:1;">
+<li><b>21× faster</b> walks than a naive sampler on BlogCatalog (1.5M vs 0.07M steps/s), and ~276× faster than plain Python</li>
+<li><b>The cost:</b> 3.0 GB of alias tables for BlogCatalog, built in 2.5 s</li>
+<li><b>Walks scale to 10⁶ nodes</b> in 165 s; training takes 470 s at 100,000 nodes and dominates the total</li>
+</ul>
+</div>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. This is the alias-vs-naive comparison from our proposal, plus the paper’s Figure 6. The naive sampler recomputes the α weights at every step (O(degree)); the alias sampler looks up a precomputed table (O(1)). On BlogCatalog that is 21 times faster, with the same compiled code, and about 276 times faster than a plain Python version. The cost is memory: one table per directed edge, 3.0 GB on BlogCatalog.
+On random graphs, preprocessing and walks grow roughly linearly with the number of nodes; Skip-gram training is the slowest part, as the paper also notes.</aside>
+</section>

@@ -1,0 +1,23 @@
+<section id="links">
+<div class="title"><h2>Results: Link Prediction</h2></div>
+<div style="display:flex; flex-direction:column; gap:12px;">
+<table class="t28">
+<tr><th style="width:40%;">AUC (Hadamard operator)</th><th class="num" style="width:30%;">Facebook</th><th class="num" style="width:30%;">arXiv</th></tr>
+<tr><td>Common Neighbours</td><td class="num"><span style="color:#5F6772;">0.810 /</span> 0.979</td><td class="num"><span style="color:#5F6772;">0.815 /</span> 0.952</td></tr>
+<tr><td>Spectral</td><td class="num"><span style="color:#5F6772;">0.619 /</span> 0.989</td><td class="num"><span style="color:#5F6772;">0.574 /</span> 0.899</td></tr>
+<tr><td>DeepWalk</td><td class="num"><span style="color:#5F6772;">0.968 /</span> 0.986</td><td class="num"><span style="color:#5F6772;">0.934 /</span> 0.925</td></tr>
+<tr style="background:#EEF3F8;"><td>node2vec</td><td class="num"><span style="color:#5F6772;">0.968 /</span> 0.989</td><td class="num"><span style="color:#5F6772;">0.937 /</span> 0.945</td></tr>
+
+</table>
+<p class="cap">Each cell is paper / ours. Common Neighbours is a heuristic, so it needs no operator.</p>
+</div>
+<ul class="pts" style="margin-top:auto;">
+<li><b>Matches the paper:</b> node2vec ≥ DeepWalk in 8 of 8 dataset × operator cells, mostly by small margins</li>
+<li><b>Differs:</b> almost every score is higher, even Common Neighbours; our best operator is Weighted-L2 (AUC 0.99 on both), the paper’s is Hadamard</li>
+</ul>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. Table 4 of the paper versus ours, AUC with the Hadamard operator; grey is the paper, dark is ours.
+What reproduces: node2vec is at least as good as DeepWalk in 8 of the 8 dataset-by-operator cells.
+What does not: almost every number is higher than in the paper; the exception is DeepWalk with Hadamard on arXiv, 0.925 against 0.934. A heuristic has no training, so its difference has to come from the test pairs or the data. Our test is easy, because random non-edges almost never share a neighbour, and that squeezes the differences between methods. The paper also describes random non-edges, so we don’t know what it did differently. The best operator also differs: Weighted-L2 for us, Hadamard in the paper.
+AUC = the probability that a random real edge scores higher than a random non-edge: 0.5 is guessing, 1.0 is perfect.</aside>
+</section>

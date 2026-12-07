@@ -1,0 +1,17 @@
+<section id="objectives">
+<div class="title"><h2>Project Objectives</h2></div>
+<table>
+<tr><th style="width:38%;">Objective (from our proposal)</th><th style="width:48%;">What we delivered</th><th style="width:14%;">Status</th></tr>
+<tr><td>Biased 2nd-order walks, alias sampling</td><td>Numba, O(1) per step, checked against exact probabilities</td><td>Done</td></tr>
+<tr><td>Skip-gram with negative sampling, PyTorch</td><td>A short PyTorch training loop (Adam updates)</td><td>Done</td></tr>
+<tr><td>Classification: BlogCatalog, PPI</td><td>Plus Wikipedia; 5 seeds; 10–90% labelled</td><td>Extended</td></tr>
+<tr><td>Link prediction: Facebook</td><td>Plus arXiv; 4 operators, 4 heuristics</td><td>Extended</td></tr>
+<tr><td>Baselines: DeepWalk, spectral, LINE if time</td><td>DeepWalk and spectral (LINE was optional)</td><td>Done</td></tr>
+<tr><td>Alias vs naive sampling; scalability</td><td>21× faster walks than naive; up to 10⁶ nodes</td><td>Done</td></tr>
+<tr><td>p–q heatmaps and visualisation tool</td><td>5 × 5 grids on 3 datasets; PCA / t-SNE tool</td><td>Done</td></tr>
+</table>
+<p class="small" style="margin-top:auto;"><b>Parameters used everywhere (same as the paper):</b> d = 128, r = 10 walks of length l = 80 per node, window k = 10, p, q ∈ {0.25, 0.5, 1, 2, 4}</p>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~25 s. These are the objectives from the proposal we submitted. Everything required is done, and two items go a bit further: a third classification dataset (Wikipedia) and a second link-prediction graph (arXiv). LINE was listed as “if time allows”; we kept the project focused on the required parts.
+Stress that we used the paper’s own parameters everywhere, listed at the bottom.</aside>
+</section>

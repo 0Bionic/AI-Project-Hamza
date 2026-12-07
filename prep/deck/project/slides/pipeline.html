@@ -1,0 +1,35 @@
+<section id="pipeline">
+<div class="title"><h2>Our Implementation</h2></div>
+<div style="display:flex; gap:16px; align-items:stretch;">
+<div class="box" style="flex:1;">
+<h3>1. Preprocessing</h3>
+<p class="small">Alias table for every directed edge (t, v), so each step is O(1)</p>
+<p class="small mono" style="margin-top:auto;">CSR arrays, Numba</p>
+</div>
+<x-connector style="width:40px; align-self:center; color:#1F4E79;"></x-connector>
+<div class="box" style="flex:1;">
+<h3>2. Random walks</h3>
+<p class="small">r walks from every node, compiled to fast machine code</p>
+<p class="small mono" style="margin-top:auto;">r = 10, l = 80</p>
+</div>
+<x-connector style="width:40px; align-self:center; color:#1F4E79;"></x-connector>
+<div class="box" style="flex:1;">
+<h3>3. Skip-gram</h3>
+<p class="small">Pairs from a window, 5 negative samples, PyTorch loss and Adam updates</p>
+<p class="small mono" style="margin-top:auto;">d = 128, k = 10</p>
+</div>
+<x-connector style="width:40px; align-self:center; color:#1F4E79;"></x-connector>
+<div class="box" style="flex:1;">
+<h3>4. Evaluation</h3>
+<p class="small">Logistic regression on node vectors (F1) or edge features (AUC)</p>
+<p class="small mono" style="margin-top:auto;">scikit-learn</p>
+</div>
+</div>
+<ul class="pts" style="margin-top:12px;">
+<li><b>Skip-gram in about 120 lines of PyTorch:</b> make (centre, context) pairs → loss → loss.backward() → Adam step, repeated for every batch of 64 walks</li>
+<li><b>Code:</b> one file per step in src/; one script per experiment in experiments/; 10 unit tests</li>
+</ul>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~40 s. The pipeline has four stages. (1) Preprocessing builds an alias table for every directed edge, stored as flat arrays and compiled with Numba (Numba turns plain Python loops into fast machine code). Building the tables uses all CPU cores. (2) Walks: 10 walks of length 80 from every node, on one core. (3) Skip-gram with negative sampling learns 128-d vectors: window 10, 5 negatives, one pass over the walks. PyTorch computes the gradients for us and the Adam optimiser updates the two weight matrices. (4) Evaluation with scikit-learn.
+The paper trains with word2vec’s plain SGD. We use Adam because it trains stably on GPU batches without tuning a learning-rate schedule; the model and the loss are the same.</aside>
+</section>

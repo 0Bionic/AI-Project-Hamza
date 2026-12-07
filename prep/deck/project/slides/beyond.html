@@ -1,0 +1,18 @@
+<section id="beyond">
+<div class="title"><h2>Improvements &amp; Additional Experiments</h2></div>
+<table>
+<tr><th style="width:36%;">What we added</th><th style="width:30%;">Why</th><th style="width:34%;">Outcome</th></tr>
+<tr><td>p, q chosen by our own 10-fold CV, not copied</td><td>Test the paper’s selection procedure</td><td>Different p, q on all three; scores lower on BlogCatalog, about the same on PPI and Wikipedia</td></tr>
+<tr><td>Wikipedia (extra classification dataset)</td><td>A different kind of graph: word co-occurrence</td><td>node2vec +4% vs DeepWalk (paper +22%)</td></tr>
+<tr><td>arXiv ASTRO-PH (extra link dataset)</td><td>A second link-prediction graph</td><td>node2vec AUC 0.945 (Hadamard)</td></tr>
+<tr><td>Les Misérables case study</td><td>Test if q switches communities to roles</td><td>It did not: modularity 0.53 at q = 0.5, 0.55 at q = 2</td></tr>
+<tr><td>p–q visualisation tool (PCA, t-SNE)</td><td>See what p and q do to the vectors</td><td>Any dataset and grid from the command line</td></tr>
+<tr><td>Naive and plain-Python walkers</td><td>Measure what alias sampling buys</td><td>21× and ~276× slower than alias</td></tr>
+</table>
+<p class="small" style="margin-top:auto;"><b>Kept simple on purpose:</b> one Skip-gram trainer and no extra word2vec tricks, so every part of the code can be explained line by line.</p>
+<div class="foot"><p>node2vec reimplementation</p><div class="pg"></div></div>
+<aside>~35 s. What we did on top of the main tables. The two extra datasets are beyond our proposal; the case study, the visualisation tool and the sampling comparison were part of it.
+Les Misérables: the paper shows a picture where q = 2 groups characters by role. We measured it with the same number of clusters (6) on both sides, and q made almost no difference: the clusters are communities either way.
+The cross-validation row is the most interesting: instead of copying the paper’s p and q we ran the paper’s own selection procedure, and it does not always land on the paper’s values.
+The last line is a deliberate choice: we kept the trainer simple so we can explain all of it.</aside>
+</section>
