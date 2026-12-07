@@ -433,8 +433,8 @@ para("As in the paper, <i>d</i> = 128, <i>r</i> = 10, <i>l</i> = 80 and <i>k</i>
      "processor with an NVIDIA RTX 3060.")
 subsection("Node Classification")
 para("A one-vs-rest L2-regularised logistic regression [16] is trained on the vectors of 10% to 90% of the nodes "
-     "and tested on the rest. As in [3], each test node receives its highest-scoring labels, as many as it truly "
-     "has. We report Micro-F1, which pools all decisions, and Macro-F1, which averages the F1 of each label. Results "
+     "and tested on the rest. As in the code released with [3], each test node receives its highest-scoring labels, "
+     "as many as it truly has. We report Micro-F1, which pools all decisions, and Macro-F1, which averages the F1 of each label. Results "
      f"are means over {SEEDS} seeds (the paper uses 10), each with a new embedding and split. <i>p</i> and <i>q</i> "
      "are chosen by 10-fold cross-validation on 10% of the labelled nodes; we also run the values printed in the "
      "paper.")
@@ -498,7 +498,7 @@ para("Almost every value is higher than in the paper, including the heuristics, 
 
 subsection("Les Misérables Case Study")
 para("The paper clusters 16-dimensional embeddings of this network and shows communities at <i>q</i> = 0.5 and "
-     "structural roles at <i>q</i> = 2, with six and three clusters respectively [1]. The number of clusters changes "
+     "structural roles at <i>q</i> = 2, with six and three clusters respectively in its figure [1]. The number of clusters changes "
      "modularity by itself, so we compare both settings with the same number. We measure modularity (agreement with "
      "communities) and the share of the variance of log-degree explained by the clusters, η<super>2</super> "
      "(agreement with degree, a proxy for role).")
@@ -571,34 +571,37 @@ para("Two limitations stand out: our trainer is simpler than that of word2vec, a
 section("References", numbered=False)
 REFERENCES = [
     "A. Grover and J. Leskovec, “node2vec: Scalable feature learning for networks,” in <i>Proc. 22nd ACM SIGKDD Int. "
-    "Conf. Knowl. Discovery Data Mining</i>, 2016, pp. 855–864.",
+    "Conf. Knowl. Discovery Data Mining</i>, San Francisco, CA, USA, 2016, pp. 855–864, "
+    "doi: 10.1145/2939672.2939754.",
     "L. Tang and H. Liu, “Leveraging social media networks for classification,” <i>Data Mining Knowl. Discovery</i>, "
-    "vol. 23, no. 3, pp. 447–478, 2011.",
+    "vol. 23, no. 3, pp. 447–478, 2011, doi: 10.1007/s10618-010-0210-x.",
     "B. Perozzi, R. Al-Rfou, and S. Skiena, “DeepWalk: Online learning of social representations,” in <i>Proc. 20th "
-    "ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining</i>, 2014, pp. 701–710.",
+    "ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining</i>, New York, NY, USA, 2014, pp. 701–710, "
+    "doi: 10.1145/2623330.2623732.",
     "T. Mikolov, K. Chen, G. Corrado, and J. Dean, “Efficient estimation of word representations in vector space,” "
-    "in <i>Proc. Int. Conf. Learn. Represent. Workshop</i>, 2013.",
+    "in <i>Proc. Int. Conf. Learn. Represent. Workshop</i>, Scottsdale, AZ, USA, 2013, arXiv:1301.3781.",
     "T. Mikolov, I. Sutskever, K. Chen, G. S. Corrado, and J. Dean, “Distributed representations of words and phrases "
     "and their compositionality,” in <i>Adv. Neural Inf. Process. Syst.</i>, vol. 26, 2013, pp. 3111–3119.",
     "J. Tang, M. Qu, M. Wang, M. Zhang, J. Yan, and Q. Mei, “LINE: Large-scale information network embedding,” in "
-    "<i>Proc. 24th Int. Conf. World Wide Web</i>, 2015, pp. 1067–1077.",
+    "<i>Proc. 24th Int. Conf. World Wide Web</i>, Florence, Italy, 2015, pp. 1067–1077, "
+    "doi: 10.1145/2736277.2741093.",
     "L. F. R. Ribeiro, P. H. P. Saverese, and D. R. Figueiredo, “struc2vec: Learning node representations from "
-    "structural identity,” in <i>Proc. 23rd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining</i>, 2017, "
-    "pp. 385–394.",
+    "structural identity,” in <i>Proc. 23rd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining</i>, Halifax, NS, "
+    "Canada, 2017, pp. 385–394, doi: 10.1145/3097983.3098061.",
     "A. J. Walker, “An efficient method for generating discrete random variables with general distributions,” "
-    "<i>ACM Trans. Math. Softw.</i>, vol. 3, no. 3, pp. 253–256, 1977.",
+    "<i>ACM Trans. Math. Softw.</i>, vol. 3, no. 3, pp. 253–256, 1977, doi: 10.1145/355744.355749.",
     "M. D. Vose, “A linear algorithm for generating random numbers with a given distribution,” <i>IEEE Trans. Softw. "
-    "Eng.</i>, vol. 17, no. 9, pp. 972–975, 1991.",
+    "Eng.</i>, vol. 17, no. 9, pp. 972–975, 1991, doi: 10.1109/32.92917.",
     "S. K. Lam, A. Pitrou, and S. Seibert, “Numba: A LLVM-based Python JIT compiler,” in <i>Proc. 2nd Workshop LLVM "
-    "Compiler Infrastructure HPC</i>, 2015.",
+    "Compiler Infrastructure HPC</i>, Austin, TX, USA, 2015, pp. 1–6, doi: 10.1145/2833157.2833162.",
     "A. Paszke <i>et al.</i>, “PyTorch: An imperative style, high-performance deep learning library,” in <i>Adv. "
     "Neural Inf. Process. Syst.</i>, vol. 32, 2019, pp. 8024–8035.",
-    "D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,” in <i>Proc. Int. Conf. Learn. "
-    "Represent.</i>, 2015.",
+    "D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,” in <i>Proc. 3rd Int. Conf. Learn. "
+    "Represent.</i>, San Diego, CA, USA, 2015, arXiv:1412.6980.",
     "L. Tang and H. Liu, “Relational learning via latent social dimensions,” in <i>Proc. 15th ACM SIGKDD Int. Conf. "
-    "Knowl. Discovery Data Mining</i>, 2009, pp. 817–826.",
-    "J. Leskovec and A. Krevl, “SNAP datasets: Stanford large network dataset collection,” 2014. [Online]. "
-    "Available: http://snap.stanford.edu/data",
+    "Knowl. Discovery Data Mining</i>, Paris, France, 2009, pp. 817–826, doi: 10.1145/1557019.1557109.",
+    "J. Leskovec and A. Krevl, “SNAP Datasets: Stanford large network dataset collection,” Jun. 2014. Accessed: "
+    "Dec. 2, 2026. [Online]. Available: http://snap.stanford.edu/data",
     "D. E. Knuth, <i>The Stanford GraphBase: A Platform for Combinatorial Computing</i>. Reading, MA, USA: "
     "Addison-Wesley, 1993.",
     "F. Pedregosa <i>et al.</i>, “Scikit-learn: Machine learning in Python,” <i>J. Mach. Learn. Res.</i>, vol. 12, "
@@ -653,7 +656,7 @@ fig7 = ieee_figure(7, fig_panels, "Output of the visualisation tool: PCA of the 
 # page number -> what is placed across both columns at the top of that page
 FLOATS = {1: [title], 3: [table_cls, fig2], 4: [fig3, table_link], 5: [fig5, fig7]}
 # the last page is shorter, so that its two columns end at the same height
-LAST_PAGE, LAST_HEIGHT = 6, 342
+LAST_PAGE, LAST_HEIGHT = 6, 354
 
 
 # ================================================================ build

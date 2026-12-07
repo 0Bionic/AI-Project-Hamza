@@ -57,3 +57,4 @@ Paper settings everywhere: d = 128, r = 10, l = 80, k = 10, one epoch, 5 negativ
 ## Reports
 * `python report/build_final_report.py` → `report/node2vec_final_report.pdf` (from `results/`).
 * `python report/build_report.py` → `report/node2vec_interim_notes.pdf` (the interim snapshot in `results/interim/`).
+* `presentation/node2vec_presentation.pptx`: the slides of our talk.

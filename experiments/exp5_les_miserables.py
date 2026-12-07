@@ -4,7 +4,7 @@ Experiment 5 - Les Misérables case study (Section 4.1, Figure 3 of the paper) +
 Paper setup: d = 16, embeddings clustered with k-means, nodes coloured by cluster.
   * p = 1, q = 0.5  -> DFS-like -> the paper's colours follow COMMUNITIES (homophily)
   * p = 1, q = 2    -> BFS-like -> the paper's colours follow ROLES (structural equivalence)
-The paper uses 6 clusters for q = 0.5 and 3 for q = 2. Modularity depends on the number of
+The paper's Figure 3 shows 6 clusters for q = 0.5 and 3 for q = 2. Modularity depends on the number of
 clusters, so we always compare the two settings with the SAME number of clusters.
 
 The paper only shows pictures. We also MEASURE the two notions for each clustering:
