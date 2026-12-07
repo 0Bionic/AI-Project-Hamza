@@ -1,443 +1,700 @@
 """
-Builds report/node2vec_final_report.pdf from results/*.json and results/figures/*.png.
+Builds report/node2vec_final_report.pdf in the IEEE journal format, from results/*.json.
 Run after the experiments:   python report/build_final_report.py
-Every number in the PDF is read from the result files, so the text always matches the results.
+
+Every number in the tables and almost every number in the text is read from the result files.
+check_claims() stops the build if a statement in the text no longer matches the results.
+
+The layout copies the IEEEtran journal sample given in the course: US Letter, two 251 pt columns,
+Times, running header, large first letter, Roman-numbered sections, "Fig. n." captions below figures
+and "TABLE n" captions above tables. Wide figures and tables sit across both columns at the top of a
+page; FLOATS (near the end of this file) says which page each one goes on.
 """
+import json
 import os
+import re
 import sys
 
 import numpy as np
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_RIGHT
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.pdfmetrics import registerFontFamily
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Flowable, Frame, Image, KeepTogether, NextPageTemplate,
+                                PageTemplate, Paragraph,
+                                Spacer, Table, TableStyle)
 
 sys.path.insert(0, os.path.dirname(__file__))
-from reportlab.lib.pagesizes import A4  # noqa: E402
-from reportlab.lib.units import cm  # noqa: E402
-from reportlab.platypus import PageBreak, SimpleDocTemplate, Spacer  # noqa: E402
-from reportlab.platypus.tableofcontents import TableOfContents  # noqa: E402
+import ieee_figures  # noqa: E402
 
-import style  # noqa: E402
-from style import INK2, RULE, S, Paragraph, bullets, box, code, eq, h1, h2, h3, load, para, pct, story, table  # noqa: E402
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+OUT = os.path.join(ROOT, "report", "node2vec_final_report.pdf")
 
-OUT = os.path.join(style.ROOT, "report", "node2vec_final_report.pdf")
+# ---------------------------------------------------------------- results
 CLS = ["blogcatalog", "ppi", "wikipedia"]
 LNK = ["facebook", "arxiv"]
 NICE = {"blogcatalog": "BlogCatalog", "ppi": "PPI", "wikipedia": "Wikipedia", "facebook": "Facebook",
         "arxiv": "arXiv ASTRO-PH"}
 OPS = ["Average", "Hadamard", "Weighted-L1", "Weighted-L2"]
-GREY = "<font color='#52514e'>"
+PP = "node2vec (paper p,q)"
 
-# ---------------------------------------------------------------- results
+
+def load(name):
+    with open(os.path.join(ROOT, "results", name), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 exp1 = load("exp1_walk_sanity.json")
 exp2 = {d: load(f"exp2_classification_{d}.json") for d in CLS}
 exp3 = {d: load(f"exp3_pq_grid_{d}.json") for d in CLS}
 exp4 = {d: load(f"exp4_link_prediction_{d}.json") for d in LNK}
 exp5 = load("exp5_lesmis.json")
 exp6 = load("exp6_sampling_speed.json")
-exp10 = load("exp10_pq_visualization.json")
 SEEDS = exp2["blogcatalog"]["seeds"]
 
 
-def m(d, method, ratio="0.5", metric="macro"):
-    return exp2[d]["summary"][method][ratio][f"{metric}_mean"]
-
-
-def sd(d, method, ratio="0.5", metric="macro"):
-    return exp2[d]["summary"][method][ratio][f"{metric}_std"]
+def m(d, method, ratio="0.5", metric="macro", stat="mean"):
+    return exp2[d]["summary"][method][ratio][f"{metric}_{stat}"]
 
 
 def paper(d, method):
     return exp2[d]["paper"][method]
 
 
-def gain(d, method="node2vec (paper p,q)"):
-    return 100 * (m(d, method) / m(d, "DeepWalk") - 1)
+def gain(d):
+    return 100 * (m(d, PP) / m(d, "DeepWalk") - 1)
 
 
 def paper_gain(d):
     return 100 * (paper(d, "node2vec") / paper(d, "DeepWalk") - 1)
 
 
-def pq_str(pq):
-    return f"{pq[0]:g}, {pq[1]:g}"
+def pct(x):
+    return "0%" if round(x) == 0 else f"{x:+.0f}%".replace("-", "−")
 
 
-_fig_no = [0]
+def pq(v):
+    return f"({v[0]:g}, {v[1]:g})"
 
 
-def figure(name, width_cm, caption):
-    _fig_no[0] += 1
-    style.figure(name, width_cm, f"Figure {_fig_no[0]}. {caption}")
-
-
-# ---------------------------------------------------------------- derived facts (used in the text)
 max_err = max(r["max_abs_error"] for r in exp1)
-cells = [(d, op) for d in LNK for op in OPS]
-n2v_ge_dw_links = sum(exp4[d]["node2vec"][op] >= exp4[d]["DeepWalk"][op] for d, op in cells)
-best_op = {d: max(OPS, key=lambda o: exp4[d]["node2vec"][o]) for d in LNK}
-close_baselines = [d for d in ("blogcatalog", "ppi") if abs(m(d, "DeepWalk") - paper(d, "DeepWalk")) < 0.015
-                   and abs(m(d, "Spectral") - paper(d, "Spectral")) < 0.015]
-er = exp6["erdos_renyi"]
+links_ge = sum(exp4[d]["node2vec"][o] >= exp4[d]["DeepWalk"][o] for d in LNK for o in OPS)
 bc = exp6["datasets"]["BlogCatalog"]
-les = exp5["part_a"]
-sweep = exp5["sweep"]          # 6 clusters
-sweep3 = exp5["sweep_k3"]      # 3 clusters
+speedup = bc["alias_steps_per_s"] / bc["naive_steps_per_s"]
+py_speedup = bc["alias_steps_per_s"] / bc["python_steps_per_s"]
+er = exp6["erdos_renyi"]
 
-# ================================================================ TITLE
-story.append(Spacer(1, 4.0 * cm))
-story.append(Paragraph("node2vec from Scratch", S["title"]))
-story.append(Spacer(1, 0.4 * cm))
-story.append(Paragraph("Final report: reimplementation and reproduction", S["subtitle"]))
-story.append(Spacer(1, 0.3 * cm))
-story.append(Paragraph("Grover &amp; Leskovec, <i>node2vec: Scalable Feature Learning for Networks</i> (KDD 2016)",
-                       S["subtitle"]))
-story.append(Spacer(1, 0.9 * cm))
-story.append(Paragraph("Muhammad Hamza Bin Tariq (mb09640) &nbsp;·&nbsp; Hassan Akhter (ha10609)", S["subtitle"]))
-story.append(Spacer(1, 1.6 * cm))
-box("Abstract", [
-    "!We reimplemented node2vec from scratch: the second-order biased random walk with alias sampling, a Skip-gram "
-    "model with negative sampling in PyTorch, and the paper’s evaluation protocols. On node classification "
-    f"(Macro-F1, 50% labelled, {SEEDS} seeds) node2vec with the paper’s p, q scores {m('blogcatalog', 'node2vec (paper p,q)'):.3f} "
-    f"on BlogCatalog (paper {paper('blogcatalog', 'node2vec'):.3f}), {m('ppi', 'node2vec (paper p,q)'):.3f} on PPI "
-    f"(paper {paper('ppi', 'node2vec'):.3f}) and {m('wikipedia', 'node2vec (paper p,q)'):.3f} on Wikipedia "
-    f"(paper {paper('wikipedia', 'node2vec'):.3f}); DeepWalk scores {m('blogcatalog', 'DeepWalk'):.3f}, "
-    f"{m('ppi', 'DeepWalk'):.3f} and {m('wikipedia', 'DeepWalk'):.3f} (paper {paper('blogcatalog', 'DeepWalk'):.3f}, "
-    f"{paper('ppi', 'DeepWalk'):.3f}, {paper('wikipedia', 'DeepWalk'):.3f}). In link prediction node2vec is at least "
-    f"as good as DeepWalk in {n2v_ge_dw_links} of {len(cells)} dataset–operator combinations. We also show what p and q "
-    "do with heatmaps over the p–q grid, a Les Misérables case study and a visualisation tool, and measure how much "
-    "faster alias sampling is than naive sampling."])
 
-story.append(PageBreak())
-story.append(Paragraph("Contents", S["h1"]))
-toc = TableOfContents()
-toc.levelStyles = [S["toc1"], S["toc2"]]
-story.append(toc)
+def seeds_won(d):
+    """In how many seeds node2vec (paper's p, q) beats DeepWalk at 50% labelled, from the log of Exp. 2."""
+    path = os.path.join(ROOT, "results", "logs", "exp2_classification.log")
+    if not os.path.exists(path):        # logs are not stored in git: nothing to check in a fresh copy
+        return SEEDS
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        part = fh.read().split(f"=== {d}")[1].split("\n===")[0]
+    pairs = re.findall(r"seed \d+:.*?DeepWalk ([\d.]+).*?\(paper p,q\) ([\d.]+)", part)
+    assert len(pairs) == SEEDS
+    return sum(float(n2v) > float(dw) for dw, n2v in pairs)
 
-# ================================================================ 1. INTRODUCTION
-h1("1. Introduction")
-para("Machine-learning models need a fixed-length feature vector for every example, but a node in a network has no "
-     "natural one. node2vec learns a d-dimensional vector for every node from the graph structure alone, without "
-     "labels, so that standard classifiers can use nodes as inputs. It borrows word2vec’s Skip-gram from NLP: random "
-     "walks turn the graph into “sentences”, and nodes that appear near each other in walks get similar vectors.")
-para("Its contribution over DeepWalk is the walk. A second-order biased walk with a return parameter p and an in-out "
-     "parameter q can stay local (BFS-like, which the paper links to structural roles such as hubs) or move outward (DFS-like, "
-     "which captures communities). This report describes our implementation, the experiments of the paper we "
-     "reproduced, and how our numbers compare with the published ones.")
-h2("1.1 What we proposed and what we delivered")
-table([["Proposal item", "Delivered"],
-       ["Biased 2nd-order walks with alias sampling", "src/walker.py, src/alias.py; checked against exact probabilities (§5.1)"],
-       ["Skip-gram with negative sampling in PyTorch, training loop", "src/skipgram.py (§2.1, §3)"],
-       ["Node classification: BlogCatalog, PPI, 10–90% labelled", "§5.2, plus Wikipedia as a third dataset"],
-       ["Link prediction: Facebook", "§5.4, plus arXiv ASTRO-PH as a second dataset"],
-       ["Baselines: DeepWalk, spectral clustering (LINE if time allows)", "DeepWalk and spectral (§5.2, §5.4); LINE not included"],
-       ["Macro-F1 heatmaps over p, q; p, q ablation", "§5.3, with the paper’s cross-validation choice of p, q"],
-       ["Alias vs naive sampling, scalability on Erdős–Rényi graphs", "§5.6"],
-       ["p–q visualisation tool (PCA / t-SNE)", "experiments/exp10_pq_visualization.py (§5.7)"],
-       ["Case study of homophily vs structural equivalence", "Les Misérables (§5.5)"]],
-      [8.0, 9.0])
 
-# ================================================================ 2. METHOD
-h1("2. Method")
-h2("2.1 Skip-gram with negative sampling")
-para("node2vec learns f : V → R<super>d</super> by maximising the log-probability of observing each node’s sampled "
-     "neighbourhood N<sub>S</sub>(u) given f(u). Every pair (centre u, context c) where c appears within k positions "
-     "of u in some walk is a training example. The exact softmax over all nodes is too expensive, so, as in word2vec, "
-     "it is replaced by negative sampling:")
-eq("loss(u, c) = − log σ( f(u)·g(c) ) − Σ<sub>k=1..K</sub> log σ( −f(u)·g(n<sub>k</sub>) ),  "
-   "n<sub>k</sub> ~ P<sub>n</sub>(v) ∝ count(v)<super>0.75</super>")
-para("f is the table of node vectors we keep (the embedding), g a second table of context vectors used only during "
-     "training, σ the sigmoid and K = 5 the number of random negative nodes. The first term pulls a node and its real "
-     "context together, the second pushes it away from random nodes.")
-h2("2.2 The 2nd-order biased random walk")
-para("After moving t → v, the next node x ∈ N(v) is chosen with probability ∝ α<sub>pq</sub>(t, x)·w<sub>vx</sub>, "
-     "with α = 1/p if x = t (go back), α = 1 if x is also a neighbour of t (stay close), and α = 1/q otherwise (move "
-     "away). Low q gives DFS-like walks (homophily), high q BFS-like walks (structural equivalence); p = q = 1 is the "
-     "uniform walk of DeepWalk.")
-h2("2.3 The three phases (Algorithm 1 of the paper)")
+def check_claims():
+    """Statements that are written as words in the text."""
+    assert seeds_won("blogcatalog") == SEEDS
+    assert all(abs(m(d, a) - paper(d, a)) < 0.015 for d in ("blogcatalog", "ppi") for a in ("Spectral", "DeepWalk"))
+    assert abs(gain("ppi")) < 1 and 0 < m("wikipedia", PP) - m("wikipedia", "DeepWalk") < m("wikipedia", PP, stat="std")
+    assert all(max(OPS, key=lambda o: exp4[d]["node2vec"][o]) == "Weighted-L2" for d in LNK)
+    lower = [(d, a, o) for d in LNK for a in ("Spectral", "DeepWalk", "node2vec") for o in OPS
+             if exp4[d][a][o] < exp4[d]["paper"][a][o]]
+    assert lower == [("arxiv", "DeepWalk", "Hadamard")]
+    assert all(exp3[d]["selected_pq"] != exp2[d]["paper_pq"] and exp3[d]["selected_pq"] == exp2[d]["pq"] for d in CLS)
+    assert [best_bc["p"], best_bc["q"]] == exp2["blogcatalog"]["paper_pq"]
+
+
+S6 = exp5["sweep"]      # Les Misérables with 6 clusters; list index 1 is q = 0.5, index 3 is q = 2
+
+# ---------------------------------------------------------------- fonts and styles
+FONTS = "C:/Windows/Fonts"
+for font, file in [("TNR", "times"), ("TNR-B", "timesbd"), ("TNR-I", "timesi"), ("TNR-BI", "timesbi"),
+                   ("Sym", "seguisym")]:
+    pdfmetrics.registerFont(TTFont(font, f"{FONTS}/{file}.ttf"))
+registerFontFamily("TNR", normal="TNR", bold="TNR-B", italic="TNR-I", boldItalic="TNR-BI")
+
+PAGE_W, PAGE_H = letter
+SIDE, TOP, BOTTOM, GUTTER = 49, 56, 58, 12
+FULL = PAGE_W - 2 * SIDE
+COL = (FULL - GUTTER) / 2
+HEADER = "AI COURSE PROJECT, FINAL REPORT, DECEMBER 2026"
+
+body = ParagraphStyle("body", fontName="TNR", fontSize=10, leading=11.95, alignment=TA_JUSTIFY, firstLineIndent=10,
+                      allowWidows=0, allowOrphans=0, embeddedHyphenation=1)
+abstract = ParagraphStyle("abstract", parent=body, fontName="TNR-B", fontSize=9, leading=10, spaceAfter=5)
+h_section = ParagraphStyle("section", fontName="TNR", fontSize=10, leading=12, alignment=TA_CENTER, spaceBefore=9,
+                           spaceAfter=4)
+h_sub = ParagraphStyle("sub", fontName="TNR-I", fontSize=10, leading=12, spaceBefore=6, spaceAfter=3)
+bullet = ParagraphStyle("bullet", parent=body, firstLineIndent=0, leftIndent=18, bulletIndent=8, spaceAfter=1)
+caption = ParagraphStyle("caption", fontName="TNR", fontSize=8, leading=9.4, alignment=TA_JUSTIFY, spaceBefore=3,
+                         spaceAfter=7)
+note = ParagraphStyle("note", parent=caption, spaceBefore=1)
+footnote = ParagraphStyle("footnote", fontName="TNR", fontSize=8, leading=9.2, alignment=TA_JUSTIFY, firstLineIndent=8)
+table_no = ParagraphStyle("tableno", fontName="TNR", fontSize=8, leading=9.4, alignment=TA_CENTER, spaceBefore=4)
+cell = ParagraphStyle("cell", fontName="TNR", fontSize=8, leading=9.4, alignment=TA_CENTER)
+cell_left = ParagraphStyle("cellleft", parent=cell, alignment=0)
+reference = ParagraphStyle("reference", fontName="TNR", fontSize=8, leading=9.4, leftIndent=18, bulletIndent=0,
+                           bulletFontName="TNR", bulletFontSize=8, embeddedHyphenation=1, allowWidows=0, allowOrphans=0,
+                           alignment=TA_JUSTIFY, spaceAfter=1)
+
+
+NBSP = "\u00a0"
+
+
+def symbols(text, size=10):
+    """Typographic details: math signs Times lacks, sub/superscript sizes, fixed spaces."""
+    for ch in "∈∝∪∩ℝ":
+        text = text.replace(ch, f'<font name="Sym" size="{0.8 * size:g}">{ch}</font>')
+    text = text.replace("<super>", f'<super rise="{0.35 * size:g}" size="{0.7 * size:g}">')
+    text = text.replace("<sub>", f'<sub rise="{0.15 * size:g}" size="{0.7 * size:g}">')
+    text = re.sub(r"\b(?:Fig\.|Table|Algorithm) (?=[\dIV])", lambda w: w.group().replace(" ", NBSP), text)
+    text = re.sub(r"\([\d.]+, [\d.]+\)", lambda w: w.group().replace(" ", NBSP), text)
+    return text
+
+
+class SplitParagraph(Paragraph):
+    """reportlab can lay out a paragraph one line longer after splitting it over two columns;
+    if the first part no longer fits, split one line earlier."""
+
+    def split(self, width, height):
+        for lines in range(4):
+            parts = super().split(width, height - lines * self.style.leading)
+            if not parts or parts[0].wrap(width, height)[1] <= height:
+                return parts
+        return []
+
+
+def P(text, style=body):
+    return SplitParagraph(symbols(text, style.fontSize), style)
+
+
+def small_caps(text, size):
+    """IEEE headings are in small capitals: lower-case letters become smaller capitals."""
+    return re.sub(r"[a-zé]+", lambda w: f'<font size="{size}">{w.group().upper()}</font>', text)
+
+
+story = []
+_section, _sub = [0], [0]
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+
+
+def section(title, numbered=True):
+    story.append(CondPageBreak(85))
+    prefix = ""
+    if numbered:
+        prefix = f"{ROMAN[_section[0]]}.&nbsp; "
+        _section[0] += 1
+        _sub[0] = 0
+    story.append(Paragraph(prefix + small_caps(title, 8), h_section))
+
+
+def subsection(title):
+    story.append(CondPageBreak(50))
+    story.append(Paragraph(f"{'ABCDEFGHIJ'[_sub[0]]}.&nbsp; {title}", h_sub))
+    _sub[0] += 1
+
+
+def para(text):
+    story.append(P(text))
+
+
+class DropCap(Flowable):
+    """First paragraph of the paper: a letter two lines high, the rest of the first word in capitals."""
+
+    def __init__(self, text):
+        super().__init__()
+        first, _, rest = text.partition(" ")
+        self.letter, self.words = first[0], [first[1:].upper()] + rest.split(" ")
+
+    def wrap(self, width, height):
+        self.width, self.size = width, 29.4
+        self.indent = pdfmetrics.stringWidth(self.letter, "TNR-B", self.size) + 2
+        self.lines, words = [], list(self.words)
+        for _ in range(2):
+            line = [words.pop(0)]
+            while pdfmetrics.stringWidth(" ".join(line + words[:1]), "TNR", 10) <= width - self.indent:
+                line.append(words.pop(0))
+            self.lines.append(line)
+        self.rest = P(" ".join(words), ParagraphStyle("rest", parent=body, firstLineIndent=0))
+        self.rest_height = self.rest.wrap(width, height)[1]
+        self.height = 2 * body.leading + self.rest_height
+        return width, self.height
+
+    def draw(self):
+        c, top = self.canv, self.height
+        c.setFont("TNR-B", self.size)
+        c.drawString(0, top - body.leading - 9.2, self.letter)
+        for i, line in enumerate(self.lines):
+            used = sum(pdfmetrics.stringWidth(w, "TNR", 10) for w in line)
+            gap = (self.width - self.indent - used) / (len(line) - 1)
+            x = self.indent
+            c.setFont("TNR", 10)
+            for w in line:
+                c.drawString(x, top - 9.2 - i * body.leading, w)
+                x += pdfmetrics.stringWidth(w, "TNR", 10) + gap
+        self.rest.drawOn(c, 0, 0)
+
+
+def algorithm(number, name, lines):
+    """Ruled algorithm box. Each line is (indent level, text)."""
+    rows = [[P(f"<b>Algorithm {number}</b> {name}", ParagraphStyle("algtitle", parent=body, firstLineIndent=0))]]
+    rows += [[P(text, ParagraphStyle(f"alg{level}", parent=body, firstLineIndent=0, leftIndent=12 * level + 8,
+                                     alignment=0))] for level, text in lines]
+    t = Table(rows, colWidths=[COL])
+    t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.8, colors.black), ("LINEBELOW", (0, 0), (-1, 0), 0.4, colors.black),
+                           ("LINEBELOW", (0, -1), (-1, -1), 0.4, colors.black), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+                           ("TOPPADDING", (0, 1), (-1, 1), 3), ("BOTTOMPADDING", (0, -1), (-1, -1), 4),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+    story.append(KeepTogether([Spacer(1, 6), t, Spacer(1, 8)]))
+
+
+def bullets(items):
+    for item in items:
+        story.append(SplitParagraph(symbols(item), bullet, bulletText="•"))
+
+
+def equation_image(path, number):
+    """Displayed equation (typeset by matplotlib) with its number at the right margin."""
+    image = Image(path)
+    image.drawWidth, image.drawHeight = image.imageWidth * 72 / 400, image.imageHeight * 72 / 400
+    right = ParagraphStyle("number", parent=body, alignment=TA_RIGHT, firstLineIndent=0)
+    t = Table([["", image, Paragraph(f"({number})", right)]], colWidths=[20, COL - 40, 20])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (1, 0), (1, 0), "CENTER"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+    story.extend([Spacer(1, 2), t, Spacer(1, 2)])
+
+
+def plain_table(rows, widths, width):
+    """Table body with thin rules around every cell, as in the sample."""
+    data = [[P(str(c), cell_left if j == 0 else cell) for j, c in enumerate(row)] for row in rows]
+    scale = width / sum(widths)
+    t = Table(data, colWidths=[w * scale for w in widths], repeatRows=1)
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.black),
+                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 1),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 3)]))
+    return t
+
+
+def ieee_table(number, title, rows, widths, width=COL):
+    """Caption above ("TABLE II" and a small-capital title). Returns the flowables."""
+    below = ParagraphStyle("tabletitle", parent=table_no, spaceBefore=0, spaceAfter=3)
+    return [Paragraph(f"TABLE {ROMAN[number - 1]}", table_no), Paragraph(small_caps(title, 6.4), below),
+            plain_table(rows, widths, width), Spacer(1, 7)]
+
+
+def ieee_figure(number, path, text, width=COL):
+    """Image with its "Fig. n." caption below. Returns the flowables."""
+    image = Image(path)
+    image.drawWidth, image.drawHeight = width, width * image.imageHeight / image.imageWidth
+    return [image, P(f"Fig. {number}.&nbsp; {text}", caption)]
+
+
+def inline(flowables):
+    """Put a table or figure inside a column, kept in one piece."""
+    story.append(KeepTogether(flowables))
+
+
+# ---------------------------------------------------------------- figures
+fig_walk = ieee_figures.draw_walk()
+fig_f1 = ieee_figures.draw_f1(exp2)
+fig_grid = ieee_figures.draw_grid(exp3)
+fig_lesmis = ieee_figures.draw_lesmis(exp5)
+fig_sweep = ieee_figures.draw_sweep(exp5)
+fig_scale = ieee_figures.draw_scale(exp6)
+fig_panels = ieee_figures.draw_pq_panels(exp5)
+
+# ================================================================ abstract
+story.append(P(
+    "<i>Abstract</i>—node2vec learns a vector for every node of a network from biased random walks. We reimplement it "
+    "from scratch (second-order walks with alias sampling and Skip-gram with negative sampling in PyTorch) and repeat "
+    "the main experiments of the original paper with its parameters. In multi-label node classification on "
+    f"BlogCatalog, node2vec reaches a Macro-F1 of {m('blogcatalog', PP):.3f} against {m('blogcatalog', 'DeepWalk'):.3f} "
+    f"for DeepWalk, a gain of {gain('blogcatalog'):.0f}% where the paper reports {paper_gain('blogcatalog'):.0f}%. "
+    "The two methods tie on PPI, and the difference on Wikipedia is within the variation between seeds. In link "
+    f"prediction node2vec is at least as good as DeepWalk in {links_ge} of 8 dataset–operator combinations. Alias "
+    f"sampling makes walks about {speedup:.0f} times faster than naive sampling on BlogCatalog. We could not reproduce "
+    "the reported switch from communities to structural roles on the Les Misérables network.", abstract))
+story.append(P("<i>Index Terms</i>—network embedding, representation learning, random walks, node classification, "
+               "link prediction", abstract))
+
+# ================================================================ I
+section("Introduction")
+story.append(DropCap(
+     "Most machine-learning models need a fixed-length feature vector for every example, but a node in a network has "
+     "no natural one. node2vec [1] learns such a vector from the structure of the graph alone, without labels, so that "
+     "a standard classifier can take nodes as input."))
+para("Two nodes can be similar in two ways. Under <i>homophily</i> they belong to the same community. Under "
+     "<i>structural equivalence</i> they play the same role, for example both are hubs. node2vec controls which "
+     "neighbourhoods a random walk explores with a return parameter <i>p</i> and an in-out parameter <i>q</i>, and "
+     "argues that this lets one method capture either kind of similarity [1].")
+para("Our goal was to reimplement the method and its evaluation, and to check which of the published results "
+     "reproduce. The contributions of this project are:")
 bullets([
-    "<b>Phase 1, preprocessing</b>: the next-step distribution depends on the edge t → v just walked, so we build one "
-    "alias table per directed edge (deg(v) entries each). After that, every step of every walk costs O(1).",
-    "<b>Phase 2, walks</b>: r = 10 rounds; in each round every node starts one walk of length l = 80, in shuffled order.",
-    "<b>Phase 3, Skip-gram</b>: (centre, context) pairs from a window of k = 10, the loss above, one pass over the walks.",
+    "an implementation of the walk, the alias method and Skip-gram written from scratch;",
+    "node classification on BlogCatalog and PPI and link prediction on Facebook, with Wikipedia and arXiv "
+    "ASTRO-PH as additional datasets;",
+    "a study of <i>p</i> and <i>q</i>, of alias against naive sampling, and of run time on graphs of up to "
+    "10<super>6</super> nodes;",
+    "a measured version of the Les Misérables case study and a visualisation tool.",
 ])
 
-# ================================================================ 3. IMPLEMENTATION
-h1("3. Implementation")
-table([["File", "Content"],
-       ["src/graph.py", "graph storage (CSR arrays: one sorted neighbour list per node) and dataset loaders"],
-       ["src/alias.py", "the alias method: O(K) table build (Vose), O(1) draw"],
-       ["src/walker.py", "Phase 1 (one alias table per directed edge) and Phase 2 (walks); a naive walker and a "
-                         "pure-Python walker for the speed comparison"],
-       ["src/skipgram.py", "Phase 3 in PyTorch: pair generation, the negative-sampling loss, the training loop"],
-       ["src/pipeline.py, main.py", "the whole algorithm in one call; command-line entry point"],
-       ["src/spectral.py", "spectral clustering baseline: top-d eigenvectors of the normalised Laplacian"],
-       ["src/evaluation.py", "node classification (F1), 10-fold CV choice of p, q, link prediction (AUC)"],
-       ["experiments/", "one script per experiment; each writes results/*.json and results/figures/*.png"],
-       ["tests/", "10 correctness tests (alias sampling, transition probabilities, pairs, training, splits)"]],
-      [4.2, 12.8])
-para("The walker loops are compiled with Numba (@njit), which turns ordinary Python loops into machine code; the "
-     "code reads as plain Python. Skip-gram runs on the GPU with PyTorch.")
-h2("3.1 Training details")
-para("Each training step takes 64 walks, forms all (centre, context) pairs within the window, draws 5 negatives per "
-     "pair, computes the mean loss, back-propagates, and updates the two embedding tables with SparseAdam "
-     "(learning rate 0.01), an adaptive variant of stochastic gradient descent that only updates the rows used in "
-     "the batch. One epoch, as in the paper. Initialisation follows word2vec: small random node vectors, zero "
-     "context vectors.")
-para("The paper trains with word2vec’s plain SGD. We use Adam because it trains stably with large GPU batches without "
-     "tuning a learning-rate schedule. We also leave out two optional word2vec tricks (sub-sampling of frequent nodes "
-     "and a randomly shrinking window) to keep the trainer short and easy to follow. §6 discusses the effect.")
+# ================================================================ II
+section("Related Work")
+para("Spectral methods represent nodes by eigenvectors of a graph matrix such as the normalised Laplacian [2]. They "
+     "are linear, and the eigendecomposition becomes expensive on large graphs.")
+para("DeepWalk [3] treats truncated uniform random walks as sentences and learns node vectors with the Skip-gram "
+     "model of word2vec [4], [5]. It therefore has one fixed notion of neighbourhood. LINE [6] preserves first- and "
+     "second-order proximity, which only looks at neighbours up to two steps away.")
+para("node2vec [1] keeps the Skip-gram learner of DeepWalk and changes the walk. DeepWalk is the special case "
+     "<i>p</i> = <i>q</i> = 1, which makes it the natural baseline. Later work such as struc2vec [7] argues that "
+     "proximity-based walks cannot give two distant nodes with the same role similar vectors.")
 
-# ================================================================ 4. SETUP
-h1("4. Experimental setup")
-table([["Setting", "Paper", "Ours"],
-       ["d, r, l, k", "128, 10, 80, 10", "128, 10, 80, 10"],
-       ["Skip-gram training", "SGD, 1 epoch (word2vec)", "SparseAdam lr 0.01, 1 epoch, 5 negatives, 64 walks per batch"],
-       ["p, q grid", "{0.25, 0.5, 1, 2, 4}", "{0.25, 0.5, 1, 2, 4}"],
-       ["p, q selection", "10-fold CV on 10% labelled data", "10-fold CV on a fixed random 10% of nodes (Macro-F1)"],
-       ["Classifier", "one-vs-rest logistic regression, L2", "one-vs-rest logistic regression (L2); each test node gets "
-                                                          "its top-k labels, k = its true number of labels"],
-       ["Repetitions", "10 random seeds", f"{SEEDS} seeds, each with its own embedding and train/test split"],
-       ["Link prediction", "remove 50% of edges, residual graph connected; equal number of non-edges",
-        "same; classifier on 50% of the pairs, AUC on the other 50%; p, q chosen per operator on validation pairs"]],
-      [3.0, 5.0, 9.0])
-h2("4.1 Datasets")
-rows = [["Dataset", "Task", "Nodes", "Edges", "Labels", "Paper (nodes / edges)"]]
-for d, task, pap in [("blogcatalog", "classification", "10,312 / 333,983"), ("ppi", "classification", "3,890 / 76,584"),
-                     ("wikipedia", "classification", "4,777 / 184,812"), ("facebook", "link prediction", "4,039 / 88,234"),
-                     ("arxiv", "link prediction", "18,722 / 198,110")]:
-    if d in exp2:
-        n, e, lab = exp2[d]["graph"]["nodes"], exp2[d]["graph"]["edges"], exp2[d]["graph"]["labels"]
-    else:
-        n, e, lab = exp4[d]["nodes"], exp4[d]["edges"], "–"
-    rows.append([NICE[d], task, f"{n:,}", f"{e:,}", lab, pap])
-rows.append(["Les Misérables", "case study", "77", "254", "–", "77 / 254"])
-table(rows, [3.0, 2.8, 1.8, 2.0, 1.4, 6.0])
-para("We count each undirected edge once; the paper counts both directions for PPI and Wikipedia (hence the doubled "
-     "edge counts). Every evaluation uses the full test split.", "small")
+# ================================================================ III
+section("Method")
+subsection("Objective")
+para("node2vec learns a mapping <i>f</i> : <i>V</i> → ℝ<super><i>d</i></super> such that a node predicts the nodes "
+     "found near it. Every pair of a centre node <i>u</i> and a context node <i>c</i> that appear within <i>k</i> "
+     "positions of each other in a walk is a training example. The exact softmax over all nodes is too expensive, so "
+     "negative sampling [5] is used. The loss of one pair is")
+equation_image(ieee_figures.draw_equation(
+    "loss", r"$-\log\,\sigma(f(u)\cdot g(c)) \;-\; \sum_{i=1}^{K}\, \log\,\sigma(-f(u)\cdot g(n_i))$"), 1)
+para("where σ is the sigmoid, <i>g</i> is a second table of context vectors used only in training, and the "
+     "<i>K</i> = 5 negative nodes <i>n<sub>i</sub></i> are drawn in proportion to their count in the walks raised to "
+     "the power 0.75. The table <i>f</i> is the embedding.")
+subsection("Biased Second-Order Walk")
+para("Suppose a walk has just moved from node <i>t</i> to node <i>v</i> (Fig. 1). The next node <i>x</i> among the "
+     "neighbours of <i>v</i> is chosen with probability proportional to α(<i>t</i>, <i>x</i>) <i>w<sub>vx</sub></i>, "
+     "where <i>w<sub>vx</sub></i> is the edge weight, <i>N</i>(<i>t</i>) is the set of neighbours of <i>t</i>, and")
+equation_image(ieee_figures.draw_alpha(), 2)
+inline(ieee_figure(1, fig_walk, "Transition weights after the walk moved from <i>t</i> to <i>v</i> (solid arrow). "
+                                "Dashed arrows are the possible next steps."))
+para("A small <i>q</i> pushes the walk outward, similar to depth-first search. A large <i>q</i> keeps it close to "
+     "<i>t</i>, similar to breadth-first search. A small <i>p</i> makes it return often.")
+subsection("Algorithm")
+para("Algorithm 1 summarises the method [1]. The transition probabilities depend on the edge (<i>t</i>, <i>v</i>) just "
+     "used, so one alias table [8], [9] is built for every directed edge. After that, each step of a walk costs O(1). "
+     "The first step has no previous node and depends only on the edge weights.")
+algorithm(1, "node2vec.", [
+    (0, "<b>Input:</b> graph <i>G</i> = (<i>V</i>, <i>E</i>); <i>d</i>, <i>r</i>, <i>l</i>, <i>k</i>, <i>p</i>, <i>q</i>"),
+    (0, "<b>for</b> every directed edge (<i>t</i>, <i>v</i>) <b>do</b>"),
+    (1, "build the alias table of α(<i>t</i>, <i>x</i>) <i>w<sub>vx</sub></i>, <i>x</i> ∈ <i>N</i>(<i>v</i>)"),
+    (0, "<i>W</i> ← empty list"),
+    (0, "<b>repeat</b> <i>r</i> times, for every node <i>u</i> ∈ <i>V</i> in random order"),
+    (1, "append to <i>W</i> a walk of length <i>l</i> that starts at <i>u</i>"),
+    (0, "<i>f</i> ← Skip-gram on <i>W</i> (window <i>k</i>, dimension <i>d</i>, loss (1))"),
+    (0, "<b>return</b> <i>f</i>"),
+])
 
-# ================================================================ 5. RESULTS
-h1("5. Results")
-h2("5.1 Is the walk correct? (Exp. 1)")
-figure("exp1_walk_sanity.png", 15.5, "Exact node2vec transition probabilities (from the formula) vs frequencies of "
-       "200,000 draws from our alias tables, on the toy graph of the paper’s Figure 2.")
-para(f"For every (p, q) setting tested, the sampled frequencies match the exact probabilities to within {max_err:.4f}. "
-     "For example, with p = 4 and q = 0.25 the four neighbours get probabilities 0.027, 0.108, 0.432 and 0.432: the "
-     "walk almost always moves outward.")
+# ================================================================ IV
+section("Implementation")
+para("The walk is written in Python and compiled with Numba [10]. The graph is stored as three flat arrays "
+     "(compressed sparse row), in which the position of a neighbour is also the identifier of that directed edge. A "
+     "walk therefore finds the table for its next step without any search. The tables hold "
+     "Σ deg(<i>v</i>)<super>2</super> entries in total. Table construction runs on all processor cores; the walks run "
+     "on one.")
+para("Skip-gram is written in PyTorch [11] and runs on a GPU. Each step takes 64 walks, forms all centre–context "
+     "pairs, draws the negatives, averages (1) over the pairs and updates both tables with the sparse form of Adam "
+     "[12] (learning rate 0.01) for one epoch. The paper uses the plain stochastic gradient descent of word2vec. We "
+     "chose Adam because it trains stably on large batches without a learning-rate schedule, and we omit "
+     "sub-sampling of frequent nodes and the randomly shrinking window to keep the trainer short.")
+para("Ten unit tests check the alias tables against the exact probabilities, the pair generation, that training "
+     "separates two obvious communities, and that model selection never sees test data.")
 
-h2("5.2 Multi-label classification (Exp. 2, paper Table 2 and Figure 4)")
-rows = [["Algorithm"] + [NICE[d] for d in CLS]]
-for meth, label in [("Spectral", "Spectral"), ("DeepWalk", "DeepWalk"), ("node2vec (paper p,q)", "node2vec (paper’s p, q)")]:
-    key = "node2vec" if meth.startswith("node2vec") else meth
-    rows.append([label] + [f"{m(d, meth):.4f} ± {sd(d, meth):.4f} {GREY}(paper {paper(d, key):.4f})</font>" for d in CLS])
-rows.append(["node2vec (p, q from our CV)"] + [f"{m(d, 'node2vec'):.4f} {GREY}(p, q = {pq_str(exp2[d]['pq'])})</font>"
-                                               for d in CLS])
-rows.append(["Gain of node2vec over DeepWalk"] + [f"{gain(d):+.1f}% {GREY}(paper {paper_gain(d):+.1f}%)</font>" for d in CLS])
-table(rows, [4.4, 4.2, 4.2, 4.2])
-para(f"Table. Macro-F1 at 50% labelled data, mean ± std over {SEEDS} seeds (paper values in grey). The paper’s p, q are "
-     + ", ".join(f"{NICE[d]} ({pq_str(exp2[d]['paper_pq'])})" for d in CLS) + ".", "caption")
+# ================================================================ V
+section("Experimental Setup")
+subsection("Datasets")
+para("Table I lists the graphs. BlogCatalog [13] links bloggers and labels them by interest. PPI links interacting "
+     "human proteins and labels them by biological state. Wikipedia links co-occurring words and labels them with "
+     "part-of-speech tags; it is weighted. PPI and Wikipedia are the files distributed with [1]. Facebook and arXiv "
+     "ASTRO-PH come from SNAP [14], and Les Misérables [15] links characters of the novel. All graphs are treated as "
+     "undirected, without self-loops.")
+rows = [["Dataset", "Nodes", "Edges", "Labels", "Task"]]
 for d in CLS:
-    figure(f"exp2_classification_{d}.png", 16, f"{NICE[d]}: Micro- and Macro-F1 vs fraction of labelled nodes "
-           f"(10%–90%), mean ± std over {SEEDS} seeds.")
-items = []
-if close_baselines:
-    items.append("<b>Baselines.</b> Spectral and DeepWalk are within 0.015 of the paper on "
-                 + " and ".join(NICE[d] for d in close_baselines) + ", so our data and evaluation are set up like theirs.")
-for d in CLS:
-    items.append(f"<b>{NICE[d]}.</b> node2vec {m(d, 'node2vec (paper p,q)'):.4f} vs DeepWalk {m(d, 'DeepWalk'):.4f}: "
-                 f"{gain(d):+.1f}% (paper {paper_gain(d):+.1f}%). With the p, q our cross-validation chose "
-                 f"({pq_str(exp2[d]['pq'])}): {m(d, 'node2vec'):.4f}.")
-items.append("<b>Micro vs Macro.</b> Micro-F1 pools all decisions, so frequent labels dominate it; Macro-F1 averages the "
-             "F1 of each label, so rare labels count equally. Macro-F1 is lower on every dataset because rare labels are "
-             "harder; it is the metric the paper reports in its Table 2.")
-bullets(items)
-
-h2("5.3 The p–q grid and choosing p, q (Exp. 3)")
-for d in CLS:
-    figure(f"exp3_pq_grid_{d}.png", 16, f"{NICE[d]}: Micro/Macro-F1 at 50% labelled for every (p, q). Dashed: DeepWalk "
-           "(p = q = 1). Orange: the cell chosen by 10-fold cross-validation on 10% of the labels.")
-items = []
-for d in CLS:
-    rows3 = exp3[d]["rows"]
-    best = max(rows3, key=lambda r: r["macro"])
-    dw = next(r for r in rows3 if r["p"] == 1 and r["q"] == 1)
-    cv = [r["cv10_macro"] for r in rows3]
-    low_q = np.mean([r["macro"] for r in rows3 if r["q"] < 1])
-    high_q = np.mean([r["macro"] for r in rows3 if r["q"] > 1])
-    items.append(f"<b>{NICE[d]}.</b> Best cell on the test split: p = {best['p']:g}, q = {best['q']:g} "
-                 f"(Macro-F1 {best['macro']:.4f}, DeepWalk cell {dw['macro']:.4f}). Mean Macro-F1 for q &lt; 1: "
-                 f"{low_q:.4f}; for q &gt; 1: {high_q:.4f}. Cross-validation chose {pq_str(exp3[d]['selected_pq'])} "
-                 f"(paper {pq_str(exp2[d]['paper_pq'])}); its CV scores span only {min(cv):.3f}–{max(cv):.3f}, so the "
-                 "choice is sensitive to noise.")
-bullets(items)
-
-h2("5.4 Link prediction (Exp. 4, paper Table 4)")
+    g = exp2[d]["graph"]
+    rows.append([NICE[d], f"{g['nodes']:,}", f"{g['edges']:,}", g["labels"], "classification"])
 for d in LNK:
-    e = exp4[d]
-    rows = [["Method", "Average", "Hadamard", "Weighted-L1", "Weighted-L2"]]
-    for meth in ["Spectral", "DeepWalk", "node2vec"]:
-        rows.append([meth] + [f"{e[meth][o]:.4f} {GREY}({e['paper'][meth][o]:.4f})</font>" for o in OPS])
-    rows.append(["node2vec p, q (per operator)"] + [e["node2vec_best_pq"][o] for o in OPS])
-    h3(f"{NICE[d]} ({e['nodes']:,} nodes, {e['edges']:,} edges)")
-    table(rows, [4.2, 3.2, 3.2, 3.2, 3.2])
-    hrow = [["Heuristic"] + list(e["heuristics"]),
-            ["AUC (paper)"] + [f"{v:.4f} ({e['paper']['heuristics'][k]:.4f})" for k, v in e["heuristics"].items()]]
-    table(hrow, [3.0, 3.5, 3.5, 3.5, 3.5])
+    rows.append([NICE[d], f"{exp4[d]['nodes']:,}", f"{exp4[d]['edges']:,}", "–", "link pred."])
+rows.append(["Les Misérables", "77", "254", "–", "case study"])
+inline(ieee_table(1, "Datasets", rows, [3.1, 1.5, 1.7, 1.3, 2.3]))
+subsection("Parameters")
+para("As in the paper, <i>d</i> = 128, <i>r</i> = 10, <i>l</i> = 80 and <i>k</i> = 10, with <i>p</i>, <i>q</i> ∈ "
+     "{0.25, 0.5, 1, 2, 4}. Spectral clustering uses the top 128 eigenvectors. Experiments ran on a 12-thread "
+     "processor with an NVIDIA RTX 3060.")
+subsection("Node Classification")
+para("A one-vs-rest L2-regularised logistic regression [16] is trained on the vectors of 10% to 90% of the nodes "
+     "and tested on the rest. As in [3], each test node receives its highest-scoring labels, as many as it truly "
+     "has. We report Micro-F1, which pools all decisions, and Macro-F1, which averages the F1 of each label. Results "
+     f"are means over {SEEDS} seeds (the paper uses 10), each with a new embedding and split. <i>p</i> and <i>q</i> "
+     "are chosen by 10-fold cross-validation on 10% of the labelled nodes; we also run the values printed in the "
+     "paper.")
+subsection("Link Prediction")
+para("Half of the edges are removed, never those of a random spanning tree, so the graph stays connected. The "
+     "removed edges and an equal number of random non-edges form the test material. Embeddings are learned on the "
+     "remaining graph, a pair of vectors is combined with the Average, Hadamard, Weighted-L1 or Weighted-L2 "
+     "operator [1], and logistic regression is trained on half of the pairs and evaluated by the area under the ROC "
+     "curve (AUC) on the other half. <i>p</i> and <i>q</i> are chosen per operator on validation pairs. Four "
+     "neighbourhood heuristics serve as further baselines.")
+
+# ================================================================ VI
+section("Results and Analysis")
+subsection("Correctness of the Walk")
+para("Table II gives the exact transition probabilities on the graph of Fig. 1. The frequencies of 200,000 draws "
+     f"from our alias tables differ from them by at most {max_err:.4f}.")
+rows = [["(<i>p</i>, <i>q</i>)", "<i>t</i>", "<i>x</i><sub>1</sub>", "<i>x</i><sub>2</sub>", "<i>x</i><sub>3</sub>",
+         "max. error"]]
+for r in exp1:
+    rows.append([pq((r["p"], r["q"]))] + [f"{v:.3f}" for v in r["exact"]] + [f"{r['max_abs_error']:.4f}"])
+inline(ieee_table(2, "Exact Transition Probabilities and Sampling Error", rows, [1.8, 1, 1, 1, 1, 1.5]))
+subsection("Node Classification")
+para("Table III and Fig. 2 show the results. Spectral clustering and DeepWalk are within 0.015 of the paper on "
+     "BlogCatalog and PPI, which indicates that data and evaluation are set up comparably.")
+para(f"On BlogCatalog node2vec beats DeepWalk by {gain('blogcatalog'):.1f}% in Macro-F1, and it wins in all five seeds; "
+     f"the gap of {m('blogcatalog', PP) - m('blogcatalog', 'DeepWalk'):.3f} is several times the standard deviation. "
+     f"The paper reports {paper_gain('blogcatalog'):.1f}%. On PPI the two methods tie; the paper’s gain is also only "
+     f"{paper_gain('ppi'):.1f}%. On Wikipedia the gap of {m('wikipedia', PP) - m('wikipedia', 'DeepWalk'):.3f} is "
+     f"smaller than the standard deviation of {m('wikipedia', PP, stat='std'):.3f}, so no conclusion can be drawn, and "
+     "both walk-based methods are well below the published values.")
+para("Wikipedia also shows how the two measures differ. One tag covers almost half of the words while many tags "
+     f"have only a few, so Micro-F1 is near {m('wikipedia', PP, metric='micro'):.2f} and Macro-F1 near "
+     f"{m('wikipedia', PP):.2f}.")
+
+
+def grid_mean(d, keep):
+    return np.mean([r["macro"] for r in exp3[d]["rows"] if keep(r["q"])])
+
+
+best_bc = max(exp3["blogcatalog"]["rows"], key=lambda r: r["macro"])
+cv_bc = [r["cv10_macro"] for r in exp3["blogcatalog"]["rows"]]
+subsection("Effect of p and q")
+para("Fig. 3 shows Macro-F1 for all 25 settings. BlogCatalog has a clear pattern: the mean over <i>q</i> &lt; 1 is "
+     f"{grid_mean('blogcatalog', lambda q: q < 1):.3f} and over <i>q</i> &gt; 1 it is "
+     f"{grid_mean('blogcatalog', lambda q: q > 1):.3f}, and the best cell, ({best_bc['p']:g}, {best_bc['q']:g}), is "
+     "the paper’s choice. Outward walks suit a network in which friends share interests. PPI shows no pattern, and "
+     "Wikipedia leans slightly towards small <i>q</i>.")
+para("Cross-validation selected " + ", ".join(f"{pq(exp3[d]['selected_pq'])} on {NICE[d]}" for d in CLS)
+     + ", which differs from the paper on all three. With 10% of the labels the 25 scores on BlogCatalog lie between "
+     f"{min(cv_bc):.3f} and {max(cv_bc):.3f}, so noise can decide the choice.")
+
+subsection("Link Prediction")
+para(f"Table IV shows the AUC values. node2vec is at least as good as DeepWalk in {links_ge} of 8 cases, mostly by "
+     "small margins; note that it selects among 25 settings, one of which is DeepWalk. Weighted-L2 is the best "
+     "operator for node2vec on both graphs, whereas the paper favours Hadamard.")
+para("Almost every value is higher than in the paper, including the heuristics, which involve no training (Common "
+     f"Neighbors reaches {exp4['facebook']['heuristics']['Common Neighbors']:.3f} on Facebook against "
+     f"{exp4['facebook']['paper']['heuristics']['Common Neighbors']:.3f}). The exception is DeepWalk with Hadamard on "
+     "arXiv. Our test is easy because random non-edges rarely share a neighbour while real edges usually do. The "
+     "paper also describes random non-edges, so we do not know the source of the difference.")
+
+subsection("Les Misérables Case Study")
+para("The paper clusters 16-dimensional embeddings of this network and shows communities at <i>q</i> = 0.5 and "
+     "structural roles at <i>q</i> = 2, with six and three clusters respectively [1]. The number of clusters changes "
+     "modularity by itself, so we compare both settings with the same number. We measure modularity (agreement with "
+     "communities) and the share of the variance of log-degree explained by the clusters, η<super>2</super> "
+     "(agreement with degree, a proxy for role).")
+para("We could not reproduce the switch to roles. With six clusters the modularity is "
+     f"{S6['modularity'][1][0]:.3f} at <i>q</i> = 0.5 and {S6['modularity'][3][0]:.3f} at <i>q</i> = 2, and "
+     f"η<super>2</super> is {S6['degree_eta2'][1][0]:.3f} and {S6['degree_eta2'][3][0]:.3f} (means over five seeds). "
+     "Fig. 4 shows that the curves are flat in <i>q</i> but move with the number of clusters. The embeddings do "
+     "recover the communities of the novel, and they do so in both settings (Fig. 5).")
+inline(ieee_figure(4, fig_sweep, "Les Misérables: modularity and degree η<super>2</super> against <i>q</i>, mean "
+                                 "and standard deviation over five seeds."))
+para("A plausible reason, which we have not tested systematically, is that a window of ten steps on a graph of 77 "
+     "nodes covers much of the graph however the walk is biased. Skip-gram also pulls together nodes that occur near "
+     "each other, which favours communities over roles [7].")
+
+subsection("Sampling Speed and Scalability")
+para(f"Table V compares three samplers on the same walks. On BlogCatalog the alias sampler is {speedup:.0f} times "
+     f"faster than a naive sampler compiled in the same way and about {py_speedup:.0f} times faster than pure Python, "
+     f"at the price of {bc['alias_table_MB'] / 1000:.1f} GB of tables. The machine was also running other jobs during "
+     "this measurement, so the factors are approximate.")
+rows = [["", "PPI", "Facebook", "BlogCatalog"]]
+for label, key, fmt in [("Alias tables (MB)", "alias_table_MB", "{:,.0f}"),
+                        ("Table construction (s)", "alias_preprocess_s", "{:.2f}"),
+                        ("Walks, alias (s)", "alias_walks_s", "{:.2f}"),
+                        ("Walks, naive (s)", "naive_walks_s", "{:.1f}"),
+                        ("Walks, pure Python (s)*", "python_projected_s", "{:,.0f}")]:
+    rows.append([label] + [fmt.format(exp6["datasets"][d][key]) for d in ("PPI", "Facebook", "BlogCatalog")])
+inline(ieee_table(5, "Cost of Generating Walks", rows, [3.2, 1.3, 1.5, 1.7])[:-1]
+       + [P("*Extrapolated from 300 walks.", note)])
+para("Fig. 6 shows run time on Erdős–Rényi graphs with average degree 10. Walks reach 10<super>6</super> nodes in "
+     f"{er['alias_walks_s'][-1]:.0f} s. Training dominates: it takes {er['train_s'][3]:.0f} s at 10<super>5</super> "
+     "nodes, and we did not run it at 10<super>6</super>. With only ten neighbours per node the naive scan is cheap, "
+     "so alias sampling gains little there; its advantage comes from graphs with hubs.")
+inline(ieee_figure(6, fig_scale, "Run time on Erdős–Rényi graphs (log–log axes)."))
+
+subsection("Visualisation Tool")
+para("Our tool trains one embedding per (<i>p</i>, <i>q</i>) and projects it to two dimensions with PCA or t-SNE, "
+     "keeping each node’s colour so that groups can be followed across settings. Fig. 7 shows one row of its output "
+     "for Les Misérables: the communities stay together for every <i>q</i>, in line with the measurements above.")
+
+# ================================================================ VII
+section("Improvements and Challenges")
+subsection("Additions")
+para("Beyond the proposal we added Wikipedia and arXiv ASTRO-PH, and chose <i>p</i> and <i>q</i> with the paper’s "
+     "own cross-validation procedure instead of copying them. We also report the spread between seeds and put numbers "
+     "on the case study that the paper presents only as a picture.")
+subsection("Challenges")
+bullets([
+    "<i>Second-order transitions.</i> One table per directed edge keeps each step O(1), but memory grows with the "
+    "squared degrees.",
+    "<i>Speed.</i> Walks in pure Python were far too slow; compiling the loops solved this.",
+    "<i>Batched training.</i> Hub nodes occur many times in one batch. Averaging the loss and using Adam kept "
+    "training stable.",
+    "<i>Unstated details.</i> The paper does not specify every choice of the classifier and of the link test, so "
+    "some differences cannot be traced.",
+    f"<i>Compute budget.</i> We used {SEEDS} seeds for the main table and one per grid cell.",
+])
+
+# ================================================================ VIII
+section("Conclusion and Future Work")
+para("We implemented node2vec from scratch and ran its main experiments with the published parameters. The walk "
+     "matches the exact probabilities, alias sampling makes it fast, and node2vec matches or beats DeepWalk in most "
+     "of our comparisons. The gain on BlogCatalog is smaller than published, the gain on Wikipedia could not be "
+     "confirmed, and the switch to structural roles on Les Misérables did not appear.")
+para("Two limitations stand out: our trainer is simpler than that of word2vec, and uniformly random non-edges make "
+     "link prediction easy. Next steps are to train with the exact word2vec recipe to measure its effect, to use "
+     "harder negative pairs, to vary the window size in the case study, to add more seeds, and to add LINE, which "
+     "the proposal listed as optional.")
+
+# ================================================================ references (numbered in order of first citation)
+section("References", numbered=False)
+REFERENCES = [
+    "A. Grover and J. Leskovec, “node2vec: Scalable feature learning for networks,” in <i>Proc. 22nd ACM SIGKDD Int. "
+    "Conf. Knowl. Discovery Data Mining</i>, 2016, pp. 855–864.",
+    "L. Tang and H. Liu, “Leveraging social media networks for classification,” <i>Data Mining Knowl. Discovery</i>, "
+    "vol. 23, no. 3, pp. 447–478, 2011.",
+    "B. Perozzi, R. Al-Rfou, and S. Skiena, “DeepWalk: Online learning of social representations,” in <i>Proc. 20th "
+    "ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining</i>, 2014, pp. 701–710.",
+    "T. Mikolov, K. Chen, G. Corrado, and J. Dean, “Efficient estimation of word representations in vector space,” "
+    "in <i>Proc. Int. Conf. Learn. Represent. Workshop</i>, 2013.",
+    "T. Mikolov, I. Sutskever, K. Chen, G. S. Corrado, and J. Dean, “Distributed representations of words and phrases "
+    "and their compositionality,” in <i>Adv. Neural Inf. Process. Syst.</i>, vol. 26, 2013, pp. 3111–3119.",
+    "J. Tang, M. Qu, M. Wang, M. Zhang, J. Yan, and Q. Mei, “LINE: Large-scale information network embedding,” in "
+    "<i>Proc. 24th Int. Conf. World Wide Web</i>, 2015, pp. 1067–1077.",
+    "L. F. R. Ribeiro, P. H. P. Saverese, and D. R. Figueiredo, “struc2vec: Learning node representations from "
+    "structural identity,” in <i>Proc. 23rd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining</i>, 2017, "
+    "pp. 385–394.",
+    "A. J. Walker, “An efficient method for generating discrete random variables with general distributions,” "
+    "<i>ACM Trans. Math. Softw.</i>, vol. 3, no. 3, pp. 253–256, 1977.",
+    "M. D. Vose, “A linear algorithm for generating random numbers with a given distribution,” <i>IEEE Trans. Softw. "
+    "Eng.</i>, vol. 17, no. 9, pp. 972–975, 1991.",
+    "S. K. Lam, A. Pitrou, and S. Seibert, “Numba: A LLVM-based Python JIT compiler,” in <i>Proc. 2nd Workshop LLVM "
+    "Compiler Infrastructure HPC</i>, 2015.",
+    "A. Paszke <i>et al.</i>, “PyTorch: An imperative style, high-performance deep learning library,” in <i>Adv. "
+    "Neural Inf. Process. Syst.</i>, vol. 32, 2019, pp. 8024–8035.",
+    "D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,” in <i>Proc. Int. Conf. Learn. "
+    "Represent.</i>, 2015.",
+    "L. Tang and H. Liu, “Relational learning via latent social dimensions,” in <i>Proc. 15th ACM SIGKDD Int. Conf. "
+    "Knowl. Discovery Data Mining</i>, 2009, pp. 817–826.",
+    "J. Leskovec and A. Krevl, “SNAP datasets: Stanford large network dataset collection,” 2014. [Online]. "
+    "Available: http://snap.stanford.edu/data",
+    "D. E. Knuth, <i>The Stanford GraphBase: A Platform for Combinatorial Computing</i>. Reading, MA, USA: "
+    "Addison-Wesley, 1993.",
+    "F. Pedregosa <i>et al.</i>, “Scikit-learn: Machine learning in Python,” <i>J. Mach. Learn. Res.</i>, vol. 12, "
+    "pp. 2825–2830, 2011.",
+]
+for i, text in enumerate(REFERENCES, 1):
+    style = ParagraphStyle("url", parent=reference, alignment=0) if "http" in text else reference
+    story.append(SplitParagraph(symbols(text, 8), style, bulletText=f"[{i}]"))
+
+# ================================================================ items that span both columns
+heading = ParagraphStyle("title", fontName="TNR", fontSize=23.9, leading=28, alignment=TA_CENTER, spaceAfter=10)
+author = ParagraphStyle("author", fontName="TNR", fontSize=11, leading=13, alignment=TA_CENTER)
+title = [P("Reimplementing node2vec:<br/>Scalable Feature Learning for Networks", heading),
+         P("Muhammad Hamza Bin Tariq and Hassan Akhter", author), Spacer(1, 38)]
+FOOTNOTE = [P("The authors are with Habib University, Karachi, Pakistan (student IDs: mb09640, ha10609).", footnote),
+            P("Source code and results: https://github.com/0Bionic/AI-Project-Hamza", footnote)]
+
+rows = [["Macro-F1 at 50% labelled", "BlogCatalog", "PPI", "Wikipedia"]]
+for label, method, key in [("Spectral clustering", "Spectral", "Spectral"), ("DeepWalk", "DeepWalk", "DeepWalk"),
+                           ("node2vec, paper’s <i>p</i>, <i>q</i>", PP, "node2vec")]:
+    rows.append([label] + [f"{m(d, method):.3f} ± {m(d, method, stat='std'):.3f} ({paper(d, key):.3f})" for d in CLS])
+rows.append(["node2vec, our CV <i>p</i>, <i>q</i>"]
+            + [f"{m(d, 'node2vec'):.3f} ± {m(d, 'node2vec', stat='std'):.3f}" for d in CLS])
+rows.append(["Gain over DeepWalk (paper’s <i>p</i>, <i>q</i>)"]
+            + [f"{pct(gain(d))} ({pct(paper_gain(d))})" for d in CLS])
+rows.append(["(<i>p</i>, <i>q</i>): paper / CV"] + [f"{pq(exp2[d]['paper_pq'])} / {pq(exp2[d]['pq'])}" for d in CLS])
+rows.append(["Micro-F1, DeepWalk"] + [f"{m(d, 'DeepWalk', metric='micro'):.3f}" for d in CLS])
+rows.append(["Micro-F1, node2vec (paper’s <i>p</i>, <i>q</i>)"] + [f"{m(d, PP, metric='micro'):.3f}" for d in CLS])
+table_cls = ieee_table(3, "Node Classification: Mean and Standard Deviation, Paper’s Values in Parentheses", rows,
+                       [2.7, 2.2, 2.2, 2.2], width=FULL * 0.92)
+
+rows = [["Method"] + [f"{NICE[d].split()[0]}<br/>{o.replace('Weighted-', 'W-')}" for d in LNK for o in OPS]]
+for method in ["Spectral", "DeepWalk", "node2vec"]:
+    rows.append([method] + [f"{exp4[d][method][o]:.3f} <font size='7'>({exp4[d]['paper'][method][o]:.3f})</font>"
+                            for d in LNK for o in OPS])
+heuristics = [["Heuristic", "Common Neighbors", "Jaccard", "Adamic-Adar", "Pref. Attachment"]]
 for d in LNK:
-    figure(f"exp4_link_prediction_{d}.png", 16, f"{NICE[d]}: link-prediction AUC per operator, ours (left) vs the paper "
-           "(right). Dashed: best heuristic.")
-cn = {d: exp4[d]["heuristics"]["Common Neighbors"] for d in LNK}
-bullets([
-    f"node2vec is at least as good as DeepWalk in {n2v_ge_dw_links} of {len(cells)} dataset–operator combinations. "
-    "The best operator for node2vec is " + ", ".join(f"{best_op[d]} on {NICE[d]}" for d in LNK) + ".",
-    "In the paper Hadamard works best: Skip-gram trains f(u)·g(v) to be large for co-occurring nodes, and summing the "
-    "Hadamard features gives a dot product. In our runs Hadamard, Weighted-L1 and Weighted-L2 are all well above "
-    "Average, and Weighted-L2 is slightly ahead, so the paper’s preference for Hadamard does not reproduce.",
-    "Almost every number, including the training-free heuristics, is higher than in the paper (Common Neighbours: "
-    + ", ".join(f"{cn[d]:.3f} vs {exp4[d]['paper']['heuristics']['Common Neighbors']:.3f} on {NICE[d]}" for d in LNK)
-    + f"). The exception is DeepWalk with Hadamard on arXiv ({exp4['arxiv']['DeepWalk']['Hadamard']:.3f} vs "
-      f"{exp4['arxiv']['paper']['DeepWalk']['Hadamard']:.3f}). A heuristic has no training, so its difference must come from "
-      "the test pairs or the data. Our negatives are uniformly random non-edges, which rarely share a neighbour and are easy "
-      "to reject; the paper also describes random non-edges, so we do not know what it did differently.",
-])
+    heuristics.append([NICE[d]] + [f"{v:.3f} ({exp4[d]['paper']['heuristics'][k]:.3f})"
+                                   for k, v in exp4[d]["heuristics"].items()])
+table_link = (ieee_table(4, "Link Prediction AUC, Paper’s Values in Parentheses", rows, [1.3] + [1.2] * 8, width=FULL)[:-1]
+              + [Spacer(1, 5), plain_table(heuristics, [2, 2, 2, 2, 2], FULL * 0.85), Spacer(1, 10)])
 
-h2("5.5 Les Misérables case study (Exp. 5, paper Figure 3)")
-figure("exp5_lesmis_network.png", 16.5, "Les Misérables, d = 16, k-means clusters of the embeddings. Left: p = 1, "
-       "q = 0.5. Right: p = 1, q = 2. Both use 6 clusters and one seed.")
-figure("exp5_lesmis_q_sweep.png", 15, "Modularity (how well clusters match communities) and degree η² (how well "
-       "clusters match node degree, a proxy for structural role) as q varies (p = 1), with 3 and with 6 clusters.")
-bullets([
-    f"The embeddings recover the communities of the novel: modularity is {sweep['modularity'][1][0]:.2f} at q = 0.5 "
-    "with 6 clusters (mean of 5 seeds).",
-    "The paper’s figure shows communities at q = 0.5 and structural roles at q = 2. <b>We could not reproduce this "
-    f"switch.</b> At q = 2 the clusters are still communities: modularity {sweep['modularity'][3][0]:.2f} and degree η² "
-    f"{sweep['degree_eta2'][3][0]:.2f}, against {sweep['modularity'][1][0]:.2f} and {sweep['degree_eta2'][1][0]:.2f} at "
-    "q = 0.5.",
-    "The paper uses 6 clusters for q = 0.5 and 3 for q = 2. The number of clusters changes modularity by itself "
-    f"(with 3 clusters it is {sweep3['modularity'][1][0]:.2f} at q = 0.5 and {sweep3['modularity'][3][0]:.2f} at q = 2), so "
-    "we compare settings only at the same number of clusters.",
-])
+fig2 = ieee_figure(2, fig_f1, "Macro-F1 against the fraction of labelled nodes. Bands show one standard deviation "
+                              f"over {SEEDS} seeds.", FULL)
+fig3 = ieee_figure(3, fig_grid, "Macro-F1 at 50% labelled for every (<i>p</i>, <i>q</i>), one seed per cell. Dashed "
+                                "box: DeepWalk. Orange box: chosen by cross-validation.", FULL)
+fig5 = ieee_figure(5, fig_lesmis, "Les Misérables: six k-means clusters of the embeddings. Matching clusters share a "
+                                  "colour; marker size grows with degree.", FULL)
+fig7 = ieee_figure(7, fig_panels, "Output of the visualisation tool: PCA of the Les Misérables embeddings for "
+                                  "<i>p</i> = 1. Colours are the clusters of Fig. 5(a).", FULL)
 
-h2("5.6 Alias vs naive sampling, and scalability (Exp. 6, paper Figure 6)")
-figure("exp6_scalability.png", 14, "Erdős–Rényi graphs with average degree 10, 10<super>2</super> to 10<super>6</super> "
-       "nodes: time of each phase (log–log).")
-rows = [["Dataset", "Σ deg² (M)", "tables (MB)", "prep. (s)", "alias walks (s)", "naive walks (s)", "Python (s, proj.)"]]
-for name, a in exp6["datasets"].items():
-    rows.append([name, f"{a['sum_deg_sq_M']:.0f}", f"{a['alias_table_MB']:.0f}", f"{a['alias_preprocess_s']:.2f}",
-                 f"{a['alias_walks_s']:.2f}", f"{a['naive_walks_s']:.2f}", f"{a['python_projected_s']:.0f}"])
-table(rows, [2.6, 2.0, 2.2, 2.0, 2.6, 2.6, 3.0])
-n = np.array(er["n"], dtype=float)
-walk_slope = np.polyfit(np.log10(n[1:]), np.log10(np.array(er["alias_walks_s"])[1:]), 1)[0]
-trained = [(a, b) for a, b in zip(er["n"], er["train_s"]) if b is not None]
-bullets([
-    f"On BlogCatalog the alias walker does {bc['alias_steps_per_s'] / 1e6:.1f} M steps/s, "
-    f"{bc['alias_steps_per_s'] / bc['naive_steps_per_s']:.0f}× faster than a naive sampler compiled the same way and "
-    f"about {bc['alias_steps_per_s'] / bc['python_steps_per_s']:.0f}× faster than plain Python. The price is memory: "
-    f"{bc['alias_table_MB'] / 1000:.1f} GB of tables, built in {bc['alias_preprocess_s']:.1f} s.",
-    f"Walk time grows with slope {walk_slope:.2f} on the log–log plot from 10<super>3</super> to 10<super>6</super> "
-    "nodes (1.0 = linear). Training time: " + ", ".join(f"{int(a):,} nodes {b:.0f} s" for a, b in trained)
-    + "; training dominates the total time, as the paper notes.",
-])
-
-h2("5.7 The p–q visualisation tool (Exp. 10, proposal)")
-figure("exp10_pq_pca_lesmis.png", 15, "Les Misérables: PCA of the embeddings for every (p, q); colours are the "
-       "communities found at p = 1, q = 0.5, marker size is the degree.")
-figure("exp10_pq_tsne_lesmis.png", 15, "The same with t-SNE.")
-figure("exp10_pq_tsne_blogcatalog.png", 13, "BlogCatalog: t-SNE for p, q ∈ {0.25, 1, 4}, nodes coloured by their "
-       "label (only nodes with exactly one of the 6 most frequent labels).")
-lt = exp10["lesmis_tsne"]
-bullets([
-    "The tool (python experiments/exp10_pq_visualization.py --dataset … --method pca|tsne --grid …) draws one 2-D "
-    "projection per (p, q) with fixed node colours, so the same nodes can be followed across the grid.",
-    f"On Les Misérables the communities stay separated (t-SNE silhouette {min(lt.values()):.2f}–{max(lt.values()):.2f}). "
-    "On BlogCatalog the 39 overlapping labels cannot be separated in two dimensions; the classifier uses all 128.",
-])
-
-# ================================================================ 6. DISCUSSION
-h1("6. Discussion")
-h2("6.1 What reproduces")
-bullets([
-    f"The walk is exact (§5.1), and alias sampling makes it O(1) per step and {bc['alias_steps_per_s'] / bc['naive_steps_per_s']:.0f}× "
-    "faster than naive sampling (§5.6).",
-    "On BlogCatalog, outward walks (low q) work better than local ones, and the best grid cell is the paper’s (§5.3).",
-    f"In link prediction node2vec is at least as good as DeepWalk in {n2v_ge_dw_links} of {len(cells)} cases (§5.4).",
-] + ([f"Spectral and DeepWalk land close to the paper on {' and '.join(NICE[d] for d in close_baselines)} (§5.2)."]
-     if close_baselines else []))
-h2("6.2 What differs, and why")
-bullets([
-    f"<b>The size of node2vec’s lead.</b> On BlogCatalog node2vec beats DeepWalk by {gain('blogcatalog'):+.1f}% "
-    f"instead of the paper’s {paper_gain('blogcatalog'):+.1f}%. Possible reasons: our simpler trainer (Adam, no "
-    "sub-sampling, fixed window) differs from word2vec’s, we average fewer seeds, and the paper reports no error bars.",
-    "<b>Link-prediction numbers are higher</b> in almost every cell, including the heuristics. Random non-edges make the "
-    "test easy, but we do not know what the paper did differently (§5.4). Our best operator is Weighted-L2, not Hadamard.",
-    "<b>Structural roles on Les Misérables.</b> With equal numbers of clusters, q makes almost no difference (§5.5).",
-    "<b>p, q selection</b> by cross-validation on 10% of the labels is noisy: the 25 settings score within a narrow "
-    "range, so our choice can differ from the paper’s (§5.3).",
-])
-h2("6.3 Deviations from the paper and the proposal")
-bullets([
-    "Skip-gram is trained with SparseAdam instead of word2vec’s SGD, without sub-sampling or a dynamic window (§3.1).",
-    f"{SEEDS} random seeds instead of 10, to fit our compute budget.",
-    "LINE, listed in the proposal as optional (“if time allows”), is not included.",
-    "Extra datasets beyond the proposal: Wikipedia (classification) and arXiv ASTRO-PH (link prediction).",
-    "Scalability: training is timed up to 10<super>5</super> nodes; sampling up to 10<super>6</super>.",
-])
-h2("6.4 Limitations")
-bullets([
-    "The p–q grid uses one seed per cell, so small differences between cells are within noise.",
-    "Random non-edges make link prediction easy; degree-matched negatives would be a harder, fairer test.",
-    "node2vec is transductive: a new node needs new walks and retraining.",
-])
-
-h1("7. Conclusion")
-para("We built a complete node2vec pipeline from scratch and ran the paper’s main experiments with its parameters. "
-     "The walk works as described: it follows the exact probabilities and is cheap with alias tables, and node2vec "
-     "matches or beats DeepWalk on most tasks. We could not reproduce the switch from communities to structural roles "
-     "on Les Misérables. The "
-     "size of node2vec’s advantage is smaller than the paper reports, which we attribute partly to our simpler "
-     "training setup and partly to details the paper does not state.")
-
-h1("Appendix: reproducing everything")
-code("""
-pip install torch --index-url https://download.pytorch.org/whl/cu126
-pip install -r requirements.txt
-python -m pytest tests -q                          # 10 correctness tests
-
-.\\run_all.ps1                                      # every experiment in order + this PDF
-# or one at a time (Exp. 3 before Exp. 2, which uses its selected p, q):
-python experiments/exp1_walk_sanity.py              # is the walk correct?
-python experiments/exp3_pq_grid.py                  # p-q heatmaps + CV selection
-python experiments/exp2_classification.py          # paper Table 2, Figure 4
-python experiments/exp4_link_prediction.py         # paper Table 4
-python experiments/exp5_les_miserables.py          # paper Figure 3
-python experiments/exp6_sampling_speed.py          # paper Figure 6
-python experiments/exp10_pq_visualization.py       # p-q visualisation tool
-python report/build_final_report.py                # this PDF
-
-python main.py --dataset ppi --p 4 --q 1 --evaluate
-""")
+# page number -> what is placed across both columns at the top of that page
+FLOATS = {1: [title], 3: [table_cls, fig2], 4: [fig3, table_link], 5: [fig5, fig7]}
+# the last page is shorter, so that its two columns end at the same height
+LAST_PAGE, LAST_HEIGHT = 6, 342
 
 
-# ---------------------------------------------------------------- build
-def on_page(canvas, doc):
-    canvas.saveState()
-    if doc.page > 1:
-        canvas.setFont("Body", 8.5)
-        canvas.setFillColor(INK2)
-        canvas.drawString(2 * cm, 1.2 * cm, "node2vec from scratch · final report")
-        canvas.drawRightString(A4[0] - 2 * cm, 1.2 * cm, str(doc.page))
-        canvas.setStrokeColor(RULE)
-        canvas.setLineWidth(0.4)
-        canvas.line(2 * cm, 1.55 * cm, A4[0] - 2 * cm, 1.55 * cm)
-    canvas.restoreState()
+# ================================================================ build
+def block_height(block):
+    return sum(f.wrap(FULL, PAGE_H)[1] + f.getSpaceBefore() + f.getSpaceAfter() for f in block)
 
 
-class Doc(SimpleDocTemplate):
-    def afterFlowable(self, flowable):
-        level = getattr(flowable, "_toc_level", None)
-        if level is not None:
-            self.notify("TOCEntry", (level, flowable.getPlainText(), self.page))
+def page_template(page):
+    blocks = FLOATS.get(page, [])
+    used = sum(block_height(b) for b in blocks)
+    notes = FOOTNOTE if page == 1 else []
+    notes_height = sum(n.wrap(COL, PAGE_H)[1] for n in notes) + (10 if notes else 0)
+    lifts = [PAGE_H - TOP - BOTTOM - LAST_HEIGHT] * 2 if page == LAST_PAGE else [notes_height, 0]
+    frames = [Frame(SIDE + i * (COL + GUTTER), BOTTOM + lift, COL, PAGE_H - TOP - BOTTOM - used - lift, 0, 0, 0, 0)
+              for i, lift in enumerate(lifts)]
+
+    def draw_page(canvas, doc):
+        canvas.setFont("TNR", 7)
+        canvas.drawString(SIDE, PAGE_H - 32.5, HEADER)
+        canvas.drawRightString(PAGE_W - SIDE, PAGE_H - 32.5, str(page))
+        y = PAGE_H - TOP
+        for block in blocks:
+            for f in block:
+                width, height = f.wrapOn(canvas, FULL, PAGE_H)
+                y -= f.getSpaceBefore()
+                f.drawOn(canvas, SIDE + (FULL - width) / 2, y - height)
+                y -= height + f.getSpaceAfter()
+        y = BOTTOM + notes_height - 10
+        for n in notes:
+            height = n.wrapOn(canvas, COL, PAGE_H)[1]
+            y -= height
+            n.drawOn(canvas, SIDE, y)
+
+    return PageTemplate(id=f"page{page}", frames=frames, onPage=draw_page)
 
 
 if __name__ == "__main__":
-    doc = Doc(OUT, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=1.8 * cm, bottomMargin=2 * cm,
-              title="node2vec from scratch: final report", author="M. Hamza Bin Tariq, Hassan Akhter")
-    doc.multiBuild(story, onFirstPage=on_page, onLaterPages=on_page)
-    print("wrote", OUT)
+    check_claims()
+    doc = BaseDocTemplate(OUT, pagesize=letter, title="Reimplementing node2vec",
+                          author="Muhammad Hamza Bin Tariq, Hassan Akhter")
+    doc.addPageTemplates([page_template(i) for i in range(1, 21)])
+    doc.build([NextPageTemplate([f"page{i}" for i in range(2, 21)])] + story)
+    assert doc.page == LAST_PAGE, "the number of pages changed: adjust FLOATS, LAST_PAGE and LAST_HEIGHT"
+    print("wrote", OUT, f"({doc.page} pages)")
