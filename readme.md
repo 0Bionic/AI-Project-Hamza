@@ -32,6 +32,13 @@ pip install -r requirements.txt
 python -m pytest tests -q
 ```
 
+## Demo
+```
+py -3.10 -m pytest -q tests
+py -3.10 main.py --dataset ppi --p 4 --q 1 --evaluate
+py -3.10 experiments/exp7_pq_visualization.py --dataset lesmis --method pca --grid 0.25 1 4
+```
+
 ## Run
 ```
 python main.py --dataset ppi --p 4 --q 1 --evaluate                      # node2vec, paper's p, q for PPI
@@ -52,8 +59,8 @@ Paper settings everywhere: d = 128, r = 10, l = 80, k = 10, one epoch, 5 negativ
 | `exp6_sampling_speed.py` | Fig. 6 | alias vs naive sampling; scalability on random graphs up to 10⁶ nodes |
 | `exp7_pq_visualization.py` | proposal | p–q visualisation tool: PCA / t-SNE of the embeddings across the p–q grid |
 
-`run_all.ps1` runs everything in order (Exp. 3 before Exp. 2, because Exp. 2 uses the p, q that Exp. 3 selects).
+To rerun everything, run Exp. 3 before Exp. 2, because Exp. 2 uses the p, q that Exp. 3 selects.
 
 ## Report and slides
-* `python report/build_final_report.py` → `report/node2vec_final_report.pdf` (from `results/`).
+* `report/node2vec_final_report.pdf`: the final report.
 * `presentation/node2vec_presentation.pptx`: the slides of our talk.
