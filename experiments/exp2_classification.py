@@ -1,7 +1,7 @@
 """
 Experiment 2 - Multi-label node classification (Table 2 / Figure 4 of the paper).
 
-Datasets: BlogCatalog, PPI, Wikipedia.  Methods (all d = 128):
+Datasets: BlogCatalog, PPI.  Methods (all d = 128):
   * Spectral clustering   : top-128 eigenvectors of the normalized Laplacian
   * DeepWalk              : node2vec with p = q = 1 (uniform walks)
   * node2vec              : (p, q) chosen by OUR 10-fold cross-validation on 10% labelled data
@@ -11,7 +11,7 @@ Walks: r = 10 per node, length l = 80, window k = 10, 5 negatives, 1 epoch.
 Protocol: 5 random seeds (the paper uses 10; we use 5 to fit our compute budget); for every seed a fresh
 embedding and a fresh random train/test split at each labelled fraction 10%, 20%, ..., 90%.
 
-Usage:  python experiments/exp2_classification.py [blogcatalog|ppi|wikipedia ...] [--plot-only] [--seeds N]
+Usage:  python experiments/exp2_classification.py [blogcatalog|ppi ...] [--plot-only] [--seeds N]
 """
 import os
 import sys
@@ -30,7 +30,6 @@ from src.spectral import spectral_embedding
 PAPER = {  # Table 2: Macro-F1 at 50% labelled, and the paper's chosen (p, q)
     "blogcatalog": {"Spectral": 0.0405, "DeepWalk": 0.2110, "LINE": 0.0784, "node2vec": 0.2581, "pq": (0.25, 0.25)},
     "ppi": {"Spectral": 0.0681, "DeepWalk": 0.1768, "LINE": 0.1447, "node2vec": 0.1791, "pq": (4, 1)},
-    "wikipedia": {"Spectral": 0.0395, "DeepWalk": 0.1274, "LINE": 0.1164, "node2vec": 0.1552, "pq": (4, 0.5)},
 }
 RATIOS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 METHODS = ["Spectral", "DeepWalk", "node2vec", "node2vec (paper p,q)"]
@@ -71,7 +70,7 @@ def run(name, n_seeds=5):
         s = {m: np.mean(runs[m][-1][0.5]["macro"]) for m in METHODS if runs[m]}
         print(f"  seed {seed}: Macro-F1@50% " + "  ".join(f"{m} {v:.4f}" for m, v in s.items()), flush=True)
 
-    # ---- aggregate: mean and std over the 10 seeds ---------------------------
+    # ---- aggregate: mean and std over the seeds ---------------------------
     summary = {}
     for method, rlist in runs.items():
         summary[method] = {}

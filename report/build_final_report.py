@@ -34,10 +34,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "report", "node2vec_final_report.pdf")
 
 # ---------------------------------------------------------------- results
-CLS = ["blogcatalog", "ppi", "wikipedia"]
-LNK = ["facebook", "arxiv"]
-NICE = {"blogcatalog": "BlogCatalog", "ppi": "PPI", "wikipedia": "Wikipedia", "facebook": "Facebook",
-        "arxiv": "arXiv ASTRO-PH"}
+CLS = ["blogcatalog", "ppi"]
+NICE = {"blogcatalog": "BlogCatalog", "ppi": "PPI"}
 OPS = ["Average", "Hadamard", "Weighted-L1", "Weighted-L2"]
 PP = "node2vec (paper p,q)"
 
@@ -50,7 +48,7 @@ def load(name):
 exp1 = load("exp1_walk_sanity.json")
 exp2 = {d: load(f"exp2_classification_{d}.json") for d in CLS}
 exp3 = {d: load(f"exp3_pq_grid_{d}.json") for d in CLS}
-exp4 = {d: load(f"exp4_link_prediction_{d}.json") for d in LNK}
+exp4 = load("exp4_link_prediction_facebook.json")
 exp5 = load("exp5_lesmis.json")
 exp6 = load("exp6_sampling_speed.json")
 SEEDS = exp2["blogcatalog"]["seeds"]
@@ -81,7 +79,7 @@ def pq(v):
 
 
 max_err = max(r["max_abs_error"] for r in exp1)
-links_ge = sum(exp4[d]["node2vec"][o] >= exp4[d]["DeepWalk"][o] for d in LNK for o in OPS)
+link_margins = [exp4["node2vec"][o] - exp4["DeepWalk"][o] for o in OPS]
 bc = exp6["datasets"]["BlogCatalog"]
 speedup = bc["alias_steps_per_s"] / bc["naive_steps_per_s"]
 py_speedup = bc["alias_steps_per_s"] / bc["python_steps_per_s"]
@@ -103,12 +101,12 @@ def seeds_won(d):
 def check_claims():
     """Statements that are written as words in the text."""
     assert seeds_won("blogcatalog") == SEEDS
-    assert all(abs(m(d, a) - paper(d, a)) < 0.015 for d in ("blogcatalog", "ppi") for a in ("Spectral", "DeepWalk"))
-    assert abs(gain("ppi")) < 1 and 0 < m("wikipedia", PP) - m("wikipedia", "DeepWalk") < m("wikipedia", PP, stat="std")
-    assert all(max(OPS, key=lambda o: exp4[d]["node2vec"][o]) == "Weighted-L2" for d in LNK)
-    lower = [(d, a, o) for d in LNK for a in ("Spectral", "DeepWalk", "node2vec") for o in OPS
-             if exp4[d][a][o] < exp4[d]["paper"][a][o]]
-    assert lower == [("arxiv", "DeepWalk", "Hadamard")]
+    assert all(abs(m(d, a) - paper(d, a)) < 0.015 for d in CLS for a in ("Spectral", "DeepWalk"))
+    assert abs(gain("ppi")) < 1
+    assert min(link_margins) >= 0 and max(link_margins) < 0.004
+    assert max(OPS, key=lambda o: exp4["node2vec"][o]) == "Weighted-L2"
+    assert all(exp4[a][o] > exp4["paper"][a][o] for a in ("heuristics", "Spectral", "DeepWalk", "node2vec") for o in exp4[a])
+    assert exp4["Spectral"]["Hadamard"] > exp4["node2vec"]["Hadamard"]
     assert all(exp3[d]["selected_pq"] != exp2[d]["paper_pq"] and exp3[d]["selected_pq"] == exp2[d]["pq"] for d in CLS)
     assert [best_bc["p"], best_bc["q"]] == exp2["blogcatalog"]["paper_pq"]
 
@@ -321,9 +319,8 @@ story.append(P(
     "the main experiments of the original paper with its parameters. In multi-label node classification on "
     f"BlogCatalog, node2vec reaches a Macro-F1 of {m('blogcatalog', PP):.3f} against {m('blogcatalog', 'DeepWalk'):.3f} "
     f"for DeepWalk, a gain of {gain('blogcatalog'):.0f}% where the paper reports {paper_gain('blogcatalog'):.0f}%. "
-    "The two methods tie on PPI, and the difference on Wikipedia is within the variation between seeds. In link "
-    f"prediction node2vec is at least as good as DeepWalk in {links_ge} of 8 dataset–operator combinations. Alias "
-    f"sampling makes walks about {speedup:.0f} times faster than naive sampling on BlogCatalog. We could not reproduce "
+    "The two methods tie on PPI. In link prediction on Facebook, node2vec is ahead of DeepWalk with all four edge "
+    f"operators, but by less than 0.004 in AUC. Alias sampling makes walks about {speedup:.0f} times faster than naive sampling on BlogCatalog. We could not reproduce "
     "the reported switch from communities to structural roles on the Les Misérables network.", abstract))
 story.append(P("<i>Index Terms</i>—network embedding, representation learning, random walks, node classification, "
                "link prediction", abstract))
@@ -342,8 +339,7 @@ para("Our goal was to reimplement the method and its evaluation, and to check wh
      "reproduce. The contributions of this project are:")
 bullets([
     "an implementation of the walk, the alias method and Skip-gram written from scratch;",
-    "node classification on BlogCatalog and PPI and link prediction on Facebook, with Wikipedia and arXiv "
-    "ASTRO-PH as additional datasets;",
+    "node classification on BlogCatalog and PPI and link prediction on Facebook;",
     "a study of <i>p</i> and <i>q</i>, of alias against naive sampling, and of run time on graphs of up to "
     "10<super>6</super> nodes;",
     "a measured version of the Les Misérables case study and a visualisation tool.",
@@ -415,16 +411,14 @@ para("Ten unit tests check the alias tables against the exact probabilities, the
 section("Experimental Setup")
 subsection("Datasets")
 para("Table I lists the graphs. BlogCatalog [13] links bloggers and labels them by interest. PPI links interacting "
-     "human proteins and labels them by biological state. Wikipedia links co-occurring words and labels them with "
-     "part-of-speech tags; it is weighted. PPI and Wikipedia are the files distributed with [1]. Facebook and arXiv "
-     "ASTRO-PH come from SNAP [14], and Les Misérables [15] links characters of the novel. All graphs are treated as "
+     "human proteins and labels them by biological state. We use the PPI file distributed with [1]. "
+     "Facebook, a friendship network, comes from SNAP [14], and Les Misérables [15] links characters of the novel. All graphs are treated as "
      "undirected, without self-loops.")
 rows = [["Dataset", "Nodes", "Edges", "Labels", "Task"]]
 for d in CLS:
     g = exp2[d]["graph"]
     rows.append([NICE[d], f"{g['nodes']:,}", f"{g['edges']:,}", g["labels"], "classification"])
-for d in LNK:
-    rows.append([NICE[d], f"{exp4[d]['nodes']:,}", f"{exp4[d]['edges']:,}", "–", "link pred."])
+rows.append(["Facebook", f"{exp4['nodes']:,}", f"{exp4['edges']:,}", "–", "link pred."])
 rows.append(["Les Misérables", "77", "254", "–", "case study"])
 inline(ieee_table(1, "Datasets", rows, [3.1, 1.5, 1.7, 1.3, 2.3]))
 subsection("Parameters")
@@ -462,12 +456,10 @@ para("Table III and Fig. 2 show the results. Spectral clustering and DeepWalk ar
 para(f"On BlogCatalog node2vec beats DeepWalk by {gain('blogcatalog'):.1f}% in Macro-F1, and it wins in all five seeds; "
      f"the gap of {m('blogcatalog', PP) - m('blogcatalog', 'DeepWalk'):.3f} is several times the standard deviation. "
      f"The paper reports {paper_gain('blogcatalog'):.1f}%. On PPI the two methods tie; the paper’s gain is also only "
-     f"{paper_gain('ppi'):.1f}%. On Wikipedia the gap of {m('wikipedia', PP) - m('wikipedia', 'DeepWalk'):.3f} is "
-     f"smaller than the standard deviation of {m('wikipedia', PP, stat='std'):.3f}, so no conclusion can be drawn, and "
-     "both walk-based methods are well below the published values.")
-para("Wikipedia also shows how the two measures differ. One tag covers almost half of the words while many tags "
-     f"have only a few, so Micro-F1 is near {m('wikipedia', PP, metric='micro'):.2f} and Macro-F1 near "
-     f"{m('wikipedia', PP):.2f}.")
+     f"{paper_gain('ppi'):.1f}%.")
+para("BlogCatalog also shows how the two measures differ. Its most common label covers 1,623 bloggers and its "
+     "rarest only 8. Rare labels are hard to predict and count as much as common ones in Macro-F1, so Macro-F1 is "
+     f"{m('blogcatalog', PP):.2f} while Micro-F1 is {m('blogcatalog', PP, metric='micro'):.2f}.")
 
 
 def grid_mean(d, keep):
@@ -480,20 +472,19 @@ subsection("Effect of p and q")
 para("Fig. 3 shows Macro-F1 for all 25 settings. BlogCatalog has a clear pattern: the mean over <i>q</i> &lt; 1 is "
      f"{grid_mean('blogcatalog', lambda q: q < 1):.3f} and over <i>q</i> &gt; 1 it is "
      f"{grid_mean('blogcatalog', lambda q: q > 1):.3f}, and the best cell, ({best_bc['p']:g}, {best_bc['q']:g}), is "
-     "the paper’s choice. Outward walks suit a network in which friends share interests. PPI shows no pattern, and "
-     "Wikipedia leans slightly towards small <i>q</i>.")
-para("Cross-validation selected " + ", ".join(f"{pq(exp3[d]['selected_pq'])} on {NICE[d]}" for d in CLS)
-     + ", which differs from the paper on all three. With 10% of the labels the 25 scores on BlogCatalog lie between "
+     "the paper’s choice. Outward walks suit a network in which friends share interests. PPI shows no clear pattern.")
+para("Cross-validation selected " + " and ".join(f"{pq(exp3[d]['selected_pq'])} on {NICE[d]}" for d in CLS)
+     + ", which differs from the paper on both. With 10% of the labels the 25 scores on BlogCatalog lie between "
      f"{min(cv_bc):.3f} and {max(cv_bc):.3f}, so noise can decide the choice.")
 
 subsection("Link Prediction")
-para(f"Table IV shows the AUC values. node2vec is at least as good as DeepWalk in {links_ge} of 8 cases, mostly by "
-     "small margins; note that it selects among 25 settings, one of which is DeepWalk. Weighted-L2 is the best "
-     "operator for node2vec on both graphs, whereas the paper favours Hadamard.")
-para("Almost every value is higher than in the paper, including the heuristics, which involve no training (Common "
-     f"Neighbors reaches {exp4['facebook']['heuristics']['Common Neighbors']:.3f} on Facebook against "
-     f"{exp4['facebook']['paper']['heuristics']['Common Neighbors']:.3f}). The exception is DeepWalk with Hadamard on "
-     "arXiv. Our test is easy because random non-edges rarely share a neighbour while real edges usually do. The "
+para("Table IV shows the AUC values. node2vec is ahead of DeepWalk with all four operators, but by at most "
+     f"{max(link_margins):.3f}. It also selects among 25 settings, one of which is DeepWalk, and we ran one seed, so we "
+     "regard the two as tied, as in the paper. Weighted-L2 is the best operator for node2vec, whereas the paper "
+     "favours Hadamard. With Hadamard, spectral clustering does as well as node2vec.")
+para("Every value is higher than in the paper, including the heuristics, which involve no training (Common "
+     f"Neighbors reaches {exp4['heuristics']['Common Neighbors']:.3f} against "
+     f"{exp4['paper']['heuristics']['Common Neighbors']:.3f}). Our test is easy because random non-edges rarely share a neighbour while real edges usually do. The "
      "paper also describes random non-edges, so we do not know the source of the difference.")
 
 subsection("Les Misérables Case Study")
@@ -541,9 +532,12 @@ para("Our tool trains one embedding per (<i>p</i>, <i>q</i>) and projects it to 
 # ================================================================ VII
 section("Improvements and Challenges")
 subsection("Additions")
-para("Beyond the proposal we added Wikipedia and arXiv ASTRO-PH, and chose <i>p</i> and <i>q</i> with the paper’s "
-     "own cross-validation procedure instead of copying them. We also report the spread between seeds and put numbers "
+para("We chose <i>p</i> and <i>q</i> with the paper’s own cross-validation procedure instead of only copying its "
+     "values. We also report the spread between seeds and put numbers "
      "on the case study that the paper presents only as a picture.")
+para("An earlier version of this project also covered the paper’s Wikipedia and arXiv ASTRO-PH graphs. We left them "
+     "out to keep to the datasets of our proposal. node2vec was slightly ahead of DeepWalk on both; on Wikipedia the "
+     "gain was 4%, within the variation between seeds, where the paper reports 22%.")
 subsection("Challenges")
 bullets([
     "<i>Second-order transitions.</i> One table per directed edge keeps each step O(1), but memory grows with the "
@@ -553,15 +547,15 @@ bullets([
     "training stable.",
     "<i>Unstated details.</i> The paper does not specify every choice of the classifier and of the link test, so "
     "some differences cannot be traced.",
-    f"<i>Compute budget.</i> We used {SEEDS} seeds for the main table and one per grid cell.",
+    f"<i>Compute budget.</i> We used {SEEDS} seeds for node classification and one for link prediction and the grids.",
 ])
 
 # ================================================================ VIII
 section("Conclusion and Future Work")
 para("We implemented node2vec from scratch and ran its main experiments with the published parameters. The walk "
-     "matches the exact probabilities, alias sampling makes it fast, and node2vec matches or beats DeepWalk in most "
-     "of our comparisons. The gain on BlogCatalog is smaller than published, the gain on Wikipedia could not be "
-     "confirmed, and the switch to structural roles on Les Misérables did not appear.")
+     "matches the exact probabilities, alias sampling makes it fast, and node2vec beats DeepWalk on "
+     "BlogCatalog and ties with it on PPI and Facebook. The gain on BlogCatalog is smaller than published, "
+     "and the switch to structural roles on Les Misérables did not appear.")
 para("Two limitations stand out: our trainer is simpler than that of word2vec, and uniformly random non-edges make "
      "link prediction easy. Next steps are to train with the exact word2vec recipe to measure its effect, to use "
      "harder negative pairs, to vary the window size in the case study, to add more seeds, and to add LINE, which "
@@ -619,7 +613,7 @@ title = [P("Reimplementing node2vec:<br/>Scalable Feature Learning for Networks"
 FOOTNOTE = [P("The authors are with Habib University, Karachi, Pakistan (student IDs: mb09640, ha10609).", footnote),
             P("Source code and results: https://github.com/0Bionic/AI-Project-Hamza", footnote)]
 
-rows = [["Macro-F1 at 50% labelled", "BlogCatalog", "PPI", "Wikipedia"]]
+rows = [["Macro-F1 at 50% labelled", "BlogCatalog", "PPI"]]
 for label, method, key in [("Spectral clustering", "Spectral", "Spectral"), ("DeepWalk", "DeepWalk", "DeepWalk"),
                            ("node2vec, paper’s <i>p</i>, <i>q</i>", PP, "node2vec")]:
     rows.append([label] + [f"{m(d, method):.3f} ± {m(d, method, stat='std'):.3f} ({paper(d, key):.3f})" for d in CLS])
@@ -631,18 +625,16 @@ rows.append(["(<i>p</i>, <i>q</i>): paper / CV"] + [f"{pq(exp2[d]['paper_pq'])} 
 rows.append(["Micro-F1, DeepWalk"] + [f"{m(d, 'DeepWalk', metric='micro'):.3f}" for d in CLS])
 rows.append(["Micro-F1, node2vec (paper’s <i>p</i>, <i>q</i>)"] + [f"{m(d, PP, metric='micro'):.3f}" for d in CLS])
 table_cls = ieee_table(3, "Node Classification: Mean and Standard Deviation, Paper’s Values in Parentheses", rows,
-                       [2.7, 2.2, 2.2, 2.2], width=FULL * 0.92)
+                       [2.7, 2.2, 2.2], width=FULL * 0.75)
 
-rows = [["Method"] + [f"{NICE[d].split()[0]}<br/>{o.replace('Weighted-', 'W-')}" for d in LNK for o in OPS]]
+rows = [["Method"] + OPS]
 for method in ["Spectral", "DeepWalk", "node2vec"]:
-    rows.append([method] + [f"{exp4[d][method][o]:.3f} <font size='7'>({exp4[d]['paper'][method][o]:.3f})</font>"
-                            for d in LNK for o in OPS])
-heuristics = [["Heuristic", "Common Neighbors", "Jaccard", "Adamic-Adar", "Pref. Attachment"]]
-for d in LNK:
-    heuristics.append([NICE[d]] + [f"{v:.3f} ({exp4[d]['paper']['heuristics'][k]:.3f})"
-                                   for k, v in exp4[d]["heuristics"].items()])
-table_link = (ieee_table(4, "Link Prediction AUC, Paper’s Values in Parentheses", rows, [1.3] + [1.2] * 8, width=FULL)[:-1]
-              + [Spacer(1, 5), plain_table(heuristics, [2, 2, 2, 2, 2], FULL * 0.85), Spacer(1, 10)])
+    rows.append([method] + [f"{exp4[method][o]:.3f} ({exp4['paper'][method][o]:.3f})" for o in OPS])
+heuristics = [["Heuristic", "Common Neighbors", "Jaccard", "Adamic-Adar", "Pref. Attachment"],
+              ["AUC"] + [f"{v:.3f} ({exp4['paper']['heuristics'][k]:.3f})" for k, v in exp4["heuristics"].items()]]
+table_link = (ieee_table(4, "Link Prediction AUC on Facebook, Paper’s Values in Parentheses", rows, [2] * 5,
+                         width=FULL * 0.85)[:-1]
+              + [Spacer(1, 5), plain_table(heuristics, [2] * 5, FULL * 0.85), Spacer(1, 10)])
 
 fig2 = ieee_figure(2, fig_f1, "Macro-F1 against the fraction of labelled nodes. Bands show one standard deviation "
                               f"over {SEEDS} seeds.", FULL)
@@ -656,7 +648,7 @@ fig7 = ieee_figure(7, fig_panels, "Output of the visualisation tool: PCA of the 
 # page number -> what is placed across both columns at the top of that page
 FLOATS = {1: [title], 3: [table_cls, fig2], 4: [fig3, table_link], 5: [fig5, fig7]}
 # the last page is shorter, so that its two columns end at the same height
-LAST_PAGE, LAST_HEIGHT = 6, 354
+LAST_PAGE, LAST_HEIGHT = 6, 278
 
 
 # ================================================================ build

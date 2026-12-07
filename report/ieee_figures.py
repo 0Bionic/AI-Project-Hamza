@@ -28,7 +28,7 @@ COLUMN, FULL = 3.5, 7.25
 BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"
 CLUSTER_COLOURS = [BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN]
 BLUES = LinearSegmentedColormap.from_list("blues", ["#cde2fb", "#86b6ef", "#3987e5", "#256abf", "#104281"])
-NICE = {"blogcatalog": "BlogCatalog", "ppi": "PPI", "wikipedia": "Wikipedia"}
+NICE = {"blogcatalog": "BlogCatalog", "ppi": "PPI"}
 
 plt.rcParams.update({
     "font.family": "Times New Roman", "mathtext.fontset": "stix", "font.size": 8, "axes.titlesize": 8,
@@ -96,7 +96,7 @@ def draw_walk():
 
 def draw_f1(exp2):
     """Macro-F1 against the share of labelled nodes, one panel per dataset."""
-    fig, axes = plt.subplots(1, 3, figsize=(FULL, 2.1))
+    fig, axes = plt.subplots(1, 2, figsize=(FULL, 2.1))
     styles = [("Spectral", "Spectral", AQUA, "s", "-"), ("DeepWalk", "DeepWalk", BLUE, "o", "-"),
               ("node2vec (paper p,q)", "node2vec (paper's p, q)", ORANGE, "^", "-"),
               ("node2vec", "node2vec (our CV p, q)", MAGENTA, "v", "--")]
@@ -112,13 +112,13 @@ def draw_f1(exp2):
         ax.grid(True)
     axes[0].set_ylabel("Macro-F1")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=4)
-    fig.subplots_adjust(left=0.065, right=0.995, top=0.91, bottom=0.30, wspace=0.28)
+    fig.subplots_adjust(left=0.065, right=0.995, top=0.91, bottom=0.30, wspace=0.15)
     return _save(fig, "f1")
 
 
 def draw_grid(exp3):
     """Macro-F1 for every (p, q), one heatmap per dataset."""
-    fig, axes = plt.subplots(1, 3, figsize=(FULL, 2.2))
+    fig, axes = plt.subplots(1, 2, figsize=(FULL, 2.2))
     for ax, (d, res) in zip(axes, exp3.items()):
         grid, mat = res["grid"], np.array(res["macro"])
         ax.imshow(mat, cmap=BLUES, origin="lower")
@@ -137,7 +137,7 @@ def draw_grid(exp3):
         ax.set_xlabel("$q$")
         ax.set_title(NICE[d])
     axes[0].set_ylabel("$p$")
-    fig.subplots_adjust(left=0.045, right=0.995, top=0.91, bottom=0.17, wspace=0.2)
+    fig.subplots_adjust(left=0.2, right=0.8, top=0.91, bottom=0.17, wspace=0.2)
     return _save(fig, "grid")
 
 
@@ -189,7 +189,7 @@ def draw_sweep(exp5):
 def draw_scale(exp6):
     """Run time of each phase on Erdős–Rényi graphs."""
     er = exp6["erdos_renyi"]
-    fig, ax = plt.subplots(figsize=(COLUMN, 2.4))
+    fig, ax = plt.subplots(figsize=(COLUMN, 1.95))
     for key, label, colour, marker in [("preprocess_s", "alias tables", YELLOW, "s"),
                                        ("alias_walks_s", "alias walks", BLUE, "o"),
                                        ("naive_walks_s", "naive walks", ORANGE, "^"),
@@ -198,12 +198,12 @@ def draw_scale(exp6):
         ax.plot(*zip(*points), color=colour, marker=marker, label=label)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_ylim(1e-3, 2e3)
+    ax.set_ylim(1e-3, 5e4)
     ax.set_xlabel("number of nodes")
     ax.set_ylabel("seconds")
     ax.grid(True)
-    ax.legend()
-    fig.subplots_adjust(left=0.14, right=0.98, top=0.98, bottom=0.16)
+    ax.legend(loc="upper left", ncol=2)
+    fig.subplots_adjust(left=0.14, right=0.98, top=0.98, bottom=0.2)
     return _save(fig, "scale")
 
 

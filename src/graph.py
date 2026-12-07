@@ -122,13 +122,10 @@ DATA_FILES = {
     # node classification (.mat with 'network' and 'group')
     "blogcatalog": "data/blogcatalog.mat",
     "ppi": "data/Homo_sapiens.mat",
-    "wikipedia": "data/POS.mat",
-    # link prediction (edge lists)
+    # link prediction (edge list)
     "facebook": "data/facebook_combined.txt.gz",
-    "arxiv": "data/ca-AstroPh.txt.gz",
 }
-CLASSIFICATION_DATASETS = ("blogcatalog", "ppi", "wikipedia")
-LINK_DATASETS = ("facebook", "arxiv")
+CLASSIFICATION_DATASETS = ("blogcatalog", "ppi")
 
 
 def load_dataset(name):

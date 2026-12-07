@@ -1,5 +1,5 @@
 """
-Experiment 10 - p-q visualisation tool (proposal: "extend [the Les Misérables case study]
+Experiment 7 - p-q visualisation tool (proposal: "extend [the Les Misérables case study]
 with PCA/t-SNE plots across the p-q grid").
 
 For every (p, q) of a grid it learns node2vec embeddings, projects them to 2-D with PCA or
@@ -10,15 +10,15 @@ Colouring
   * lesmis      : k-means clusters (k = 6) of the embedding of the reference cell p = 1, q = 0.5
                   (the paper's homophily setting), so every panel uses the SAME node colours and
                   you can follow where each community goes; marker size = degree (role).
-  * blogcatalog / ppi / wikipedia : nodes whose label set contains exactly one of the 6 most
+  * blogcatalog / ppi : nodes whose label set contains exactly one of the 6 most
                   frequent labels, coloured by that label (others are not drawn).
 Each panel title also reports the silhouette score of those colours in the 2-D projection
 (higher = the colour groups are better separated).
 
 Usage (defaults reproduce the figures in results/figures):
-  python experiments/exp10_pq_visualization.py
-  python experiments/exp10_pq_visualization.py --dataset lesmis --method tsne --grid 0.25 0.5 1 2 4
-  python experiments/exp10_pq_visualization.py --dataset blogcatalog --method tsne --grid 0.25 1 4
+  python experiments/exp7_pq_visualization.py
+  python experiments/exp7_pq_visualization.py --dataset lesmis --method tsne --grid 0.25 0.5 1 2 4
+  python experiments/exp7_pq_visualization.py --dataset blogcatalog --method tsne --grid 0.25 1 4
 """
 import argparse
 
@@ -80,13 +80,13 @@ def run(name, method, grid, seed=0):
     fig.suptitle(f"{name}: {method.upper()} of node2vec embeddings across the p-q grid "
                  f"(rows: p, columns: q; colour = {what})", y=1.0)
     fig.tight_layout()
-    save_fig(fig, f"exp10_pq_{method}_{name}.png")
+    save_fig(fig, f"exp7_pq_{method}_{name}.png")
     return scores
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="p-q visualisation tool")
-    ap.add_argument("--dataset", default=None, choices=["lesmis", "blogcatalog", "ppi", "wikipedia"])
+    ap.add_argument("--dataset", default=None, choices=["lesmis", "blogcatalog", "ppi"])
     ap.add_argument("--method", default=None, choices=["pca", "tsne"])
     ap.add_argument("--grid", type=float, nargs="+", default=None)
     args = ap.parse_args()
@@ -98,4 +98,4 @@ if __name__ == "__main__":
                 ("blogcatalog", "tsne", [0.25, 1, 4])]
     out = {f"{d}_{m}": run(d, m, g) for d, m, g in jobs}
     if not args.dataset:
-        save_json(out, "exp10_pq_visualization.json")
+        save_json(out, "exp7_pq_visualization.json")

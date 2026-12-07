@@ -46,15 +46,14 @@ Paper settings everywhere: d = 128, r = 10, l = 80, k = 10, one epoch, 5 negativ
 |---|---|---|
 | `exp1_walk_sanity.py` | Fig. 2 | sampled vs exact transition probabilities (is the walk correct?) |
 | `exp3_pq_grid.py` | §4.2 | Macro/Micro-F1 heatmaps over the p–q grid + choosing p, q by 10-fold CV on 10% labels |
-| `exp2_classification.py` | Table 2, Fig. 4 | Spectral / DeepWalk / node2vec on BlogCatalog, PPI, Wikipedia, 10%–90% labelled, 5 seeds |
-| `exp4_link_prediction.py` | Table 4 | Facebook and arXiv: heuristics, Spectral, DeepWalk, node2vec, 4 edge operators |
+| `exp2_classification.py` | Table 2, Fig. 4 | Spectral / DeepWalk / node2vec on BlogCatalog and PPI, 10%–90% labelled, 5 seeds |
+| `exp4_link_prediction.py` | Table 4 | Facebook: heuristics, Spectral, DeepWalk, node2vec, 4 edge operators |
 | `exp5_les_miserables.py` | Fig. 3 | Les Misérables case study: does q switch clusters from communities to roles? (not in our runs) |
 | `exp6_sampling_speed.py` | Fig. 6 | alias vs naive sampling; scalability on random graphs up to 10⁶ nodes |
-| `exp10_pq_visualization.py` | proposal | p–q visualisation tool: PCA / t-SNE of the embeddings across the p–q grid |
+| `exp7_pq_visualization.py` | proposal | p–q visualisation tool: PCA / t-SNE of the embeddings across the p–q grid |
 
 `run_all.ps1` runs everything in order (Exp. 3 before Exp. 2, because Exp. 2 uses the p, q that Exp. 3 selects).
 
-## Reports
+## Report and slides
 * `python report/build_final_report.py` → `report/node2vec_final_report.pdf` (from `results/`).
-* `python report/build_report.py` → `report/node2vec_interim_notes.pdf` (the interim snapshot in `results/interim/`).
 * `presentation/node2vec_presentation.pptx`: the slides of our talk.

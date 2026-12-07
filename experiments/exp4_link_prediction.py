@@ -1,5 +1,5 @@
 """
-Experiment 4 - Link prediction on Facebook and arXiv ASTRO-PH (Table 4 of the paper).
+Experiment 4 - Link prediction on Facebook (Table 4 of the paper).
 
   1. Remove 50% of the edges (edges of a random spanning tree are protected, so the
      residual graph keeps its connected components).
@@ -13,9 +13,7 @@ Experiment 4 - Link prediction on Facebook and arXiv ASTRO-PH (Table 4 of the pa
      validation part of the TRAINING pairs (the paper omits the best p, q "for each entry"),
      so test pairs are never used for model selection.
 
-Datasets: facebook (SNAP ego-Facebook), arxiv (SNAP CA-AstroPh).
-
-Usage:  python experiments/exp4_link_prediction.py [facebook|arxiv ...] [--plot-only]
+Usage:  python experiments/exp4_link_prediction.py [--plot-only]
 """
 import sys
 
@@ -26,29 +24,19 @@ from common import AQUA, BLUE, INK2, ORANGE, YELLOW, load_json, save_fig, save_j
 import matplotlib.pyplot as plt
 from src.evaluation import (EDGE_OPERATORS, heuristic_auc, link_auc_per_operator, split_edges,
                             split_labelled_pairs)
-from src.graph import LINK_DATASETS, load_dataset
+from src.graph import load_dataset
 from src.pipeline import node2vec_embeddings
 from src.spectral import spectral_embedding
 
 GRID = [0.25, 0.5, 1, 2, 4]
 OPS = list(EDGE_OPERATORS)
 PAPER = {  # Table 4 of the paper (AUC)
-    "facebook": {
-        "heuristics": {"Common Neighbors": 0.8100, "Jaccard's Coefficient": 0.8880, "Adamic-Adar": 0.8289,
-                       "Pref. Attachment": 0.7137},
-        "Spectral": {"Average": 0.5960, "Hadamard": 0.6192, "Weighted-L1": 0.7200, "Weighted-L2": 0.7107},
-        "DeepWalk": {"Average": 0.7238, "Hadamard": 0.9680, "Weighted-L1": 0.9574, "Weighted-L2": 0.9584},
-        "LINE": {"Average": 0.7029, "Hadamard": 0.9490, "Weighted-L1": 0.9483, "Weighted-L2": 0.9460},
-        "node2vec": {"Average": 0.7266, "Hadamard": 0.9680, "Weighted-L1": 0.9602, "Weighted-L2": 0.9606},
-    },
-    "arxiv": {
-        "heuristics": {"Common Neighbors": 0.8153, "Jaccard's Coefficient": 0.8067, "Adamic-Adar": 0.8315,
-                       "Pref. Attachment": 0.6996},
-        "Spectral": {"Average": 0.5812, "Hadamard": 0.5740, "Weighted-L1": 0.7099, "Weighted-L2": 0.6765},
-        "DeepWalk": {"Average": 0.7066, "Hadamard": 0.9340, "Weighted-L1": 0.8282, "Weighted-L2": 0.8305},
-        "LINE": {"Average": 0.6516, "Hadamard": 0.8902, "Weighted-L1": 0.8809, "Weighted-L2": 0.8862},
-        "node2vec": {"Average": 0.7221, "Hadamard": 0.9366, "Weighted-L1": 0.8468, "Weighted-L2": 0.8477},
-    },
+    "heuristics": {"Common Neighbors": 0.8100, "Jaccard's Coefficient": 0.8880, "Adamic-Adar": 0.8289,
+                   "Pref. Attachment": 0.7137},
+    "Spectral": {"Average": 0.5960, "Hadamard": 0.6192, "Weighted-L1": 0.7200, "Weighted-L2": 0.7107},
+    "DeepWalk": {"Average": 0.7238, "Hadamard": 0.9680, "Weighted-L1": 0.9574, "Weighted-L2": 0.9584},
+    "LINE": {"Average": 0.7029, "Hadamard": 0.9490, "Weighted-L1": 0.9483, "Weighted-L2": 0.9460},
+    "node2vec": {"Average": 0.7266, "Hadamard": 0.9680, "Weighted-L1": 0.9602, "Weighted-L2": 0.9606},
 }
 # Note on the Spectral rows: the text extraction of Table 4 does not make the operator of every
 # Spectral cell unambiguous; we list them in operator order as extracted.
@@ -58,16 +46,16 @@ def fmt(d):
     return {k: round(v, 4) for k, v in d.items()}
 
 
-def run(name):
-    graph, _ = load_dataset(name)
-    print(f"\n=== {name}: {graph} ===")
+def run():
+    graph, _ = load_dataset("facebook")
+    print(f"\n=== facebook: {graph} ===")
     residual, pos, neg = split_edges(graph, remove_fraction=0.5, seed=0)
     print(f"residual graph: {residual}, positives {len(pos)}, negatives {len(neg)}")
     pairs = np.concatenate([pos, neg])
     y = np.concatenate([np.ones(len(pos)), np.zeros(len(neg))])
     fit, val, train, test = split_labelled_pairs(len(y), seed=0)
 
-    results = {"dataset": name, "nodes": graph.num_nodes, "edges": graph.num_edges}
+    results = {"dataset": "facebook", "nodes": graph.num_nodes, "edges": graph.num_edges}
     # heuristics need no training: score the test pairs only
     results["heuristics"] = heuristic_auc(residual, pairs[test][y[test] == 1], pairs[test][y[test] == 0])
     print("heuristics:", fmt(results["heuristics"]))
@@ -91,18 +79,16 @@ def run(name):
     print("node2vec:  ", fmt(results["node2vec"]), "chosen p,q per operator:", best)
     results["node2vec_grid_val"] = grid_val
     results["node2vec_grid_test"] = grid_test
-    results["paper"] = PAPER[name]
-    save_json(results, f"exp4_link_prediction_{name}.json")
+    results["paper"] = PAPER
+    save_json(results, "exp4_link_prediction_facebook.json")
     return results
 
 
 def plot(results):
     """AUC per operator, ours vs paper."""
-    name = results["dataset"]
-    paper = PAPER[name]
     methods = [("Spectral", AQUA), ("DeepWalk", BLUE), ("node2vec", ORANGE)]
     fig, axes = plt.subplots(1, 2, figsize=(12, 3.8), sharey=True)
-    for ax, source, title in [(axes[0], results, "Our implementation"), (axes[1], paper, "Paper (Table 4)")]:
+    for ax, source, title in [(axes[0], results, "Our implementation"), (axes[1], PAPER, "Paper (Table 4)")]:
         x = np.arange(len(OPS))
         for k, (method, color) in enumerate(methods):
             if method not in source:
@@ -118,10 +104,9 @@ def plot(results):
         ax.set_title(title, fontsize=10)
     axes[0].set_ylabel("AUC")
     fig.legend(loc="lower center", ncol=5, bbox_to_anchor=(0.5, -0.1))
-    fig.suptitle(f"{name}: link prediction (node2vec p,q chosen per operator on validation pairs)", y=1.03)
-    save_fig(fig, f"exp4_link_prediction_{name}.png")
+    fig.suptitle("facebook: link prediction (node2vec p,q chosen per operator on validation pairs)", y=1.03)
+    save_fig(fig, "exp4_link_prediction_facebook.png")
 
 
 if __name__ == "__main__":
-    for name in [a for a in sys.argv[1:] if not a.startswith("--")] or list(LINK_DATASETS):
-        plot(load_json(f"exp4_link_prediction_{name}.json") if "--plot-only" in sys.argv else run(name))
+    plot(load_json("exp4_link_prediction_facebook.json") if "--plot-only" in sys.argv else run())

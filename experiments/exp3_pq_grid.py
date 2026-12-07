@@ -9,7 +9,7 @@ For every (p, q) we learn embeddings (1 seed) and compute
 The heatmap shows which kind of neighbourhood (BFS-like = high q, DFS-like = low q)
 suits each dataset. The cell p = q = 1 is DeepWalk.
 
-Usage:  python experiments/exp3_pq_grid.py [ppi|blogcatalog|wikipedia ...] [--plot-only]
+Usage:  python experiments/exp3_pq_grid.py [ppi|blogcatalog ...] [--plot-only]
 """
 import sys
 
